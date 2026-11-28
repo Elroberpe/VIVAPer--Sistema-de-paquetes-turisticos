@@ -91,8 +91,8 @@
           </ul>
         </section>
 
-        <section>
-          <h2>Salidas programadas</h2>
+        <section class="detail-tab-panel" id="detalle-panel-salidas" role="tabpanel" aria-labelledby="detalle-tab-salidas" [hidden]="seccion() !== 'salidas'">
+          <h2>Salidas disponibles</h2>
           @if (!paquete.salidas.length) {
             <div class="empty-salidas"><i class="bi bi-calendar-x" aria-hidden="true"></i> Por ahora no hay salidas futuras disponibles para este paquete.</div>
           } @else {
