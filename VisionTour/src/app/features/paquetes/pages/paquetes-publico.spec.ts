@@ -191,7 +191,8 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(cantidad.type).toBe('number'); expect(cantidad.min).toBe('1'); expect(cantidad.max).toBe('6'); expect(cantidad.step).toBe('1');
     cantidad.value = '2'; cantidad.dispatchEvent(new Event('input', { bubbles: true })); await renderizar();
     expect(vista.totalCalculado()).toBe(800);
-    expect(tarjeta.querySelector('select, input[type="file"]')).toBeNull();
+    expect(tarjeta.querySelector('input[type="file"]')).toBeNull();
+    expect(tarjeta.querySelector<HTMLSelectElement>('#reserva-salida')!.value).toBe('20');
     expect(tarjeta.textContent).not.toMatch(/Pago fuera del sistema|Método de pago utilizado|Comprobante de pago|Confirmar y enviar comprobante/);
     const reservar = tarjeta.querySelector<HTMLButtonElement>('.booking-button')!;
     expect(reservar.textContent).toContain('Reservar ahora'); expect(reservar.disabled).toBe(false);
@@ -235,12 +236,40 @@ describe('Módulo público de Paquetes y Reserva', () => {
   });
 
   it('restaura la salida y cantidad al volver desde la página de pago', async () => {
-    harness = await RouterTestingHarness.create('/paquetes/10?salidaId=20&personas=3');
-    http.expectOne('/api/public/paquetes/10').flush(detallePublico);
+    const segundaSalida = { ...detallePublico.salidas[0], id: 23 };
+    harness = await RouterTestingHarness.create('/paquetes/10?salidaId=23&personas=3');
+    http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, salidas: [...detallePublico.salidas, segundaSalida] });
     await renderizar();
     const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
-    expect(vista.salidaSeleccionadaId()).toBe(20);
+    expect(vista.salidaSeleccionadaId()).toBe(23);
+    expect(harness.routeNativeElement!.querySelector<HTMLSelectElement>('#reserva-salida')!.value).toBe('23');
     expect(vista.form.controls.cantidadPersonas.value).toBe(3);
     expect(vista.totalCalculado()).toBe(1200);
+  });
+
+  it('sincroniza el selector con las salidas de la sección, ajusta los cupos y continúa al pago con la fecha elegida', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+    const segundaSalida = { ...detallePublico.salidas[0], id: 23, cuposDisponibles: 2 };
+    const paquete = { ...detallePublico, salidas: [...detallePublico.salidas, segundaSalida] };
+    harness = await RouterTestingHarness.create('/paquetes/10');
+    http.expectOne('/api/public/paquetes/10').flush(paquete); await renderizar();
+    const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
+    const selector = harness.routeNativeElement!.querySelector<HTMLSelectElement>('#reserva-salida')!;
+    expect(Array.from(selector.options).map(o => o.disabled)).toEqual([false, true, true, false]);
+    vista.form.controls.cantidadPersonas.setValue(6); await renderizar();
+    selector.value = '23'; selector.dispatchEvent(new Event('change', { bubbles: true })); await renderizar();
+    expect(vista.salidaSeleccionadaId()).toBe(23);
+    expect(vista.form.controls.cantidadPersonas.value).toBe(2);
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#reserva-personas')!.max).toBe('2');
+    expect(harness.routeNativeElement!.querySelector('.salida-item.is-selected')).toBe(harness.routeNativeElement!.querySelectorAll('.salida-item')[3]);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.salida-item')!.click(); await renderizar();
+    expect(selector.value).toBe('20');
+    vista.seleccionarSalidaPorId('21'); expect(vista.salidaSeleccionadaId()).toBe(20);
+    selector.value = '23'; selector.dispatchEvent(new Event('change', { bubbles: true })); await renderizar();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.booking-button')!.click(); await renderizar();
+    expect(TestBed.inject(Router).url).toBe('/paquetes/10/reservar?salidaId=23&personas=2');
+    http.expectOne('/api/public/paquetes/10').flush(paquete); await renderizar();
+    http.expectNone('/api/reservas');
   });
 });

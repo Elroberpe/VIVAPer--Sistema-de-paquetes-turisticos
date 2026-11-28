@@ -39,9 +39,18 @@
 .badge-agotado { background: var(--color-error-surface); color: var(--color-on-error-surface); }
 .badge-cerrada { background: #fff6e7; color: #9f5b12; }
 .empty-salidas { padding: 1rem; border-radius: var(--radius-control); background: var(--color-subtle); color: var(--color-text-muted); font-size: 13px; display: flex; gap: .6rem; align-items: center; }
-.booking-panel { min-width: 0; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: white; box-shadow: var(--shadow-card); padding: 1.5rem; }
-.detail-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .4rem; padding: 0 0 1.2rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--color-border-subtle); } .detail-price small { flex-basis: 100%; font-size: 13px; color: var(--color-brand); margin-bottom: .3rem; } .detail-price strong { color: var(--color-positive-text); font-size: 31px; line-height: 1.2; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; } .detail-price > span { font-size: 13px; color: var(--color-brand); white-space: nowrap; }
-.booking-form-title { font-size: 15px; font-weight: 700; margin-bottom: 1rem; }
+.booking-panel { min-width: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); }
+.booking-title { margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border-control); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-subtle); color: var(--color-brand); font-size: var(--type-title-size); line-height: var(--type-title-leading); font-weight: 800; }
+.booking-body { padding: var(--space-lg); }
+.detail-price { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+.detail-price > span { color: var(--color-brand); font-size: var(--type-label-sm-size); font-weight: 600; }
+.detail-price strong { color: var(--color-positive-text); font-size: var(--type-headline-lg-size); line-height: var(--type-headline-lg-leading); font-weight: 800; letter-spacing: var(--type-headline-lg-tracking); font-variant-numeric: tabular-nums; }
+.booking-field { margin-bottom: var(--space-md); }
+.booking-field .form-label { color: var(--color-brand); font-size: var(--type-body-sm-size); }
+.booking-field .form-select, .booking-field .form-control { min-height: var(--control-height); font-size: var(--type-body-sm-size); }
+.booking-personas { position: relative; }
+.booking-personas > i { position: absolute; left: var(--space-md); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.booking-personas .form-control { padding-left: var(--space-xl); }
 .booking-notice { display: flex; gap: .75rem; align-items: flex-start; padding: 1rem; border-radius: var(--radius-control); background: var(--color-subtle); font-size: 12px; color: var(--color-brand); }
 .booking-notice p { margin: 0; line-height: 1.65; }
 .quote { margin-top: 1rem; } .quote > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .55rem; font-size: 12px; color: #52667b; } .quote .quote-total { margin-top: .35rem; border-top: 1px solid var(--color-border-subtle); color: var(--color-brand); font-size: 13px; font-weight: 700; } .quote-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }

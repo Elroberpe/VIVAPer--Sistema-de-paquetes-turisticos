@@ -95,12 +95,9 @@ export class Detalle {
         this.salidaSeleccionadaId.set(null);
         return;
       }
-      const actualId = this.salidaSeleccionadaId();
+      const actualId = this.salidaSeleccionadaId() ?? Number(this.route.snapshot.queryParamMap.get('salidaId'));
       const sigueDisponible = paquete.salidas.some(s => s.id === actualId && s.permiteReservar);
-      if (!sigueDisponible) {
-        const primera = paquete.salidas.find(s => s.permiteReservar);
-        this.salidaSeleccionadaId.set(primera?.id ?? null);
-      }
+      this.salidaSeleccionadaId.set(sigueDisponible ? actualId : paquete.salidas.find(s => s.permiteReservar)?.id ?? null);
     });
 
     effect(() => {
@@ -137,6 +134,11 @@ export class Detalle {
   seleccionarSalida(salida: SalidaProgramadaResponse) {
     if (!salida.permiteReservar) return;
     this.salidaSeleccionadaId.set(salida.id);
+  }
+
+  seleccionarSalidaPorId(valor: string) {
+    const salida = this.estado().paquete?.salidas.find(s => s.id === Number(valor));
+    if (salida) this.seleccionarSalida(salida);
   }
 
   continuarReserva() {
