@@ -118,11 +118,10 @@
       </div>
 
       <aside class="booking-panel" aria-labelledby="reserva-titulo">
-        <span class="eyebrow">RESERVA TU VIAJE</span>
         <div class="detail-price">
-          <small>Precio por persona</small>
+          <small>Desde</small>
           <strong>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }}</strong>
-          <span>/ persona</span>
+          <span>por persona</span>
         </div>
 
         @if (!salidaSeleccionada()) {
