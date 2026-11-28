@@ -4,6 +4,7 @@ import com.visiontour.proveedor.dto.ProveedorRequest;
 import com.visiontour.proveedor.entity.Proveedor;
 import com.visiontour.proveedor.exception.*;
 import com.visiontour.proveedor.repository.ProveedorRepository;
+import com.visiontour.proveedor.repository.ProveedorServicioRepository;
 import com.visiontour.proveedor.service.ProveedorServiceImpl;
 import com.visiontour.servicio.entity.Servicio;
 import com.visiontour.servicio.repository.ServicioRepository;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.*;
 class ProveedorServiceTests {
     @Mock ProveedorRepository proveedores;
     @Mock ServicioRepository servicios;
+    @Mock ProveedorServicioRepository proveedorServicios;
     @InjectMocks ProveedorServiceImpl service;
 
     ProveedorRequest request(List<Long> ids) {
@@ -87,5 +89,22 @@ class ProveedorServiceTests {
         when(proveedores.buscarParaActualizar(10L)).thenReturn(Optional.of(proveedor));
         assertThat(service.cambiarEstado(10L, false).estado()).isFalse();
         assertThat(proveedor.getServicios()).containsExactly(servicio);
+    }
+
+    @Test
+    void rechazaQuitarServicioReferenciadoEnPaquete() {
+        var existente = new Proveedor();
+        existente.setIdProveedor(10L);
+        var servicioEnUso = mock(Servicio.class);
+        when(servicioEnUso.getIdServicio()).thenReturn(1L);
+        existente.getServicios().add(servicioEnUso);
+        when(proveedores.buscarParaActualizar(10L)).thenReturn(Optional.of(existente));
+        when(servicios.findAllById(List.of())).thenReturn(List.of());
+        when(proveedorServicios.existenAsociacionesEnPaquetes(10L, List.of(1L))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.actualizar(10L, request(List.of())))
+            .isInstanceOf(ConflictoProveedorException.class);
+        assertThat(existente.getServicios()).containsExactly(servicioEnUso);
+        verify(proveedores, never()).saveAndFlush(any());
     }
 }

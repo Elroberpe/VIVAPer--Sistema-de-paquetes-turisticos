@@ -69,6 +69,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/registro", "/api/auth/login",
                                 "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/destinos", "/api/public/destinos/**").permitAll()
+                        // Rutas públicas y administrativas de Paquetes (orden estricto: imagen antes que /api/paquetes/**).
+                        .requestMatchers(HttpMethod.GET, "/api/public/paquetes", "/api/public/paquetes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/paquetes/*/imagen").permitAll()
+                        .requestMatchers("/api/paquetes", "/api/paquetes/**").hasRole("ADMIN")
+                        // Rutas de Reservas y Pagos (rutas específicas de CLIENTE y ADMIN antes del comodín /api/reservas/*).
+                        .requestMatchers(HttpMethod.POST, "/api/reservas").hasRole("CLIENTE")
+                        .requestMatchers(HttpMethod.GET, "/api/reservas/mis-reservas").hasRole("CLIENTE")
+                        .requestMatchers(HttpMethod.PUT, "/api/reservas/*/comprobante").hasRole("CLIENTE")
+                        .requestMatchers(HttpMethod.GET, "/api/reservas").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/reservas/*/retener",
+                                "/api/reservas/*/aprobar",
+                                "/api/reservas/*/observar",
+                                "/api/reservas/*/resolver").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/reservas/*", "/api/reservas/*/comprobante")
+                                .hasAnyRole("CLIENTE", "ADMIN")
                         .requestMatchers("/api/usuarios/me", "/api/usuarios/me/**")
                                 .hasAnyRole("ADMIN", "EMPLEADO", "CLIENTE")
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("ADMIN")
