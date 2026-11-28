@@ -8,8 +8,10 @@ import com.visiontour.paquete.dto.PaqueteFiltroRequest;
 import com.visiontour.paquete.dto.PaqueteImagenResponse;
 import com.visiontour.paquete.dto.PaquetePublicoFiltroRequest;
 import com.visiontour.paquete.dto.PaquetesPaginaResponse;
+import com.visiontour.paquete.dto.ProveedorServicioDisponibleResponse;
 import com.visiontour.paquete.dto.SalidaProgramadaRequest;
 import com.visiontour.paquete.dto.SalidaProgramadaResponse;
+import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -32,4 +34,6 @@ public interface PaqueteService {
     PaqueteDetallePublicoResponse obtenerDetallePublicado(Long paqueteId);
 
     PaqueteImagenResponse obtenerImagen(Long paqueteId, boolean esAdmin);
+
+    List<ProveedorServicioDisponibleResponse> listarProveedoresServiciosActivos();
 }
