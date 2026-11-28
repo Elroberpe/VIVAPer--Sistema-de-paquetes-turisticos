@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -45,10 +46,13 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("select r from Reserva r where r.id = :id")
     Optional<Reserva> findByIdForUpdate(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
     Page<Reserva> findByClienteIdOrderByFechaReservaDescIdDesc(Long clienteId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
     Page<Reserva> findAllByOrderByFechaReservaDescIdDesc(Pageable pageable);
 
+    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
     Page<Reserva> findByEstadoOrderByFechaReservaDescIdDesc(EstadoReserva estado, Pageable pageable);
 
     // Selecciona IDs candidatos para procesar vencimientos o retenciones al llegar la fecha de salida.
