@@ -35,13 +35,7 @@
       </div>
 
       <header class="detail-heading">
-        <div class="detail-heading-top">
-          <span class="detail-location"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ paquete.destino }}</span>
-          <button class="btn btn-outline-brand detail-favorite" type="button" [attr.aria-pressed]="favoritos.ids().includes('' + paquete.id)" (click)="favoritos.alternar('' + paquete.id)">
-            <i class="bi" [class.bi-heart]="!favoritos.ids().includes('' + paquete.id)" [class.bi-heart-fill]="favoritos.ids().includes('' + paquete.id)" aria-hidden="true"></i>
-            {{ favoritos.ids().includes('' + paquete.id) ? 'Guardado' : 'Guardar' }}
-          </button>
-        </div>
+        <span class="detail-location"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ paquete.destino }}</span>
         <h1 class="page-heading">{{ paquete.nombre }}</h1>
         @if (paquete.subtitulo) {
           <p class="detail-subtitle">{{ paquete.subtitulo }}</p>
@@ -58,6 +52,58 @@
           </div>
         </dl>
       </header>
+
+      <aside class="booking-panel" aria-labelledby="reserva-titulo">
+        <div class="detail-price">
+          <small>Desde</small>
+          <strong>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }}</strong>
+          <span>por persona</span>
+        </div>
+
+        @if (!salidaSeleccionada()) {
+          <div class="booking-notice">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <p id="reserva-titulo">Selecciona una salida con estado <strong>Disponible</strong> para iniciar tu reserva.</p>
+          </div>
+        } @else if (!auth.sesion()) {
+          <div class="booking-notice" id="reserva-titulo">
+            <i class="bi bi-person-lock" aria-hidden="true"></i>
+            <div>
+              <p>Inicia sesión con tu cuenta de viajero para reservar la salida del <strong>{{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</strong>.</p>
+              <div class="d-grid gap-2 mt-3">
+                <a class="btn btn-primary" [routerLink]="['/iniciar-sesion']" [queryParams]="{ returnUrl: '/paquetes/' + paquete.id }">Iniciar sesión para reservar</a>
+                <a class="btn btn-outline-brand" routerLink="/registrarse">Crear cuenta</a>
+              </div>
+            </div>
+          </div>
+        } @else if (!auth.esCliente()) {
+          <div class="booking-notice" role="status" id="reserva-titulo">
+            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+            <p>Las reservas en línea solo están habilitadas para cuentas con rol <strong>Cliente</strong>.</p>
+          </div>
+        } @else {
+          <h2 id="reserva-titulo" class="booking-form-title">Reservar salida del {{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</h2>
+
+          <div [formGroup]="form">
+            <div class="mb-3">
+              <label class="form-label" for="reserva-personas">Cantidad de personas</label>
+              <input class="form-control" id="reserva-personas" type="number" formControlName="cantidadPersonas" min="1" [max]="salidaSeleccionada()!.cuposDisponibles" step="1" required [attr.aria-invalid]="form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid" aria-describedby="reserva-personas-error">
+              @if (form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid) {
+                <p class="field-error" id="reserva-personas-error">Ingresa un número entero entre 1 y {{ salidaSeleccionada()!.cuposDisponibles }}.</p>
+              }
+            </div>
+
+            <div class="quote" aria-live="polite">
+              <div class="quote-total">
+                <span>Total</span>
+                <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
+              </div>
+            </div>
+
+            <button class="btn btn-primary booking-button" type="button" [disabled]="form.invalid">Reservar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          </div>
+        }
+      </aside>
     </div>
 
     <div class="detail-layout">
@@ -116,58 +162,6 @@
           }
         </section>
       </div>
-
-      <aside class="booking-panel" aria-labelledby="reserva-titulo">
-        <div class="detail-price">
-          <small>Desde</small>
-          <strong>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }}</strong>
-          <span>por persona</span>
-        </div>
-
-        @if (!salidaSeleccionada()) {
-          <div class="booking-notice">
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <p id="reserva-titulo">Selecciona una salida con estado <strong>Disponible</strong> para iniciar tu reserva.</p>
-          </div>
-        } @else if (!auth.sesion()) {
-          <div class="booking-notice" id="reserva-titulo">
-            <i class="bi bi-person-lock" aria-hidden="true"></i>
-            <div>
-              <p>Inicia sesión con tu cuenta de viajero para reservar la salida del <strong>{{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</strong>.</p>
-              <div class="d-grid gap-2 mt-3">
-                <a class="btn btn-primary" [routerLink]="['/iniciar-sesion']" [queryParams]="{ returnUrl: '/paquetes/' + paquete.id }">Iniciar sesión para reservar</a>
-                <a class="btn btn-outline-brand" routerLink="/registrarse">Crear cuenta</a>
-              </div>
-            </div>
-          </div>
-        } @else if (!auth.esCliente()) {
-          <div class="booking-notice" role="status" id="reserva-titulo">
-            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
-            <p>Las reservas en línea solo están habilitadas para cuentas con rol <strong>Cliente</strong>.</p>
-          </div>
-        } @else {
-          <h2 id="reserva-titulo" class="booking-form-title">Reservar salida del {{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</h2>
-
-          <div [formGroup]="form">
-            <div class="mb-3">
-              <label class="form-label" for="reserva-personas">Cantidad de personas</label>
-              <input class="form-control" id="reserva-personas" type="number" formControlName="cantidadPersonas" min="1" [max]="salidaSeleccionada()!.cuposDisponibles" step="1" required [attr.aria-invalid]="form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid" aria-describedby="reserva-personas-error">
-              @if (form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid) {
-                <p class="field-error" id="reserva-personas-error">Ingresa un número entero entre 1 y {{ salidaSeleccionada()!.cuposDisponibles }}.</p>
-              }
-            </div>
-
-            <div class="quote" aria-live="polite">
-              <div class="quote-total">
-                <span>Total</span>
-                <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
-              </div>
-            </div>
-
-            <button class="btn btn-primary booking-button" type="button" [disabled]="form.invalid">Reservar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-          </div>
-        }
-      </aside>
     </div>
   }
 </section>

@@ -6,7 +6,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
-import { FavoritosService } from '../../../core/services/favoritos.service';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaqueteDetallePublicoResponse, SalidaProgramadaResponse } from '../models/paquete-api';
@@ -30,7 +29,6 @@ export class Detalle {
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
   readonly auth = inject(AuthSessionService);
-  readonly favoritos = inject(FavoritosService);
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
 
   readonly imagenFallida = signal(false);
