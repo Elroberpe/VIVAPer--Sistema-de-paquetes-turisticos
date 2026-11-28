@@ -120,6 +120,34 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Iniciar sesión para reservar');
   });
 
+  it('alterna itinerario y servicios con clic y teclado sin cambiar la salida ni consultar otra vez', async () => {
+    harness = await RouterTestingHarness.create('/paquetes/10');
+    http.expectOne('/api/public/paquetes/10').flush(detallePublico);
+    await renderizar();
+    const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
+    const contenido = harness.routeNativeElement!;
+    const itinerario = contenido.querySelector<HTMLElement>('#detalle-panel-itinerario')!;
+    const servicios = contenido.querySelector<HTMLElement>('#detalle-panel-servicios')!;
+    const tabItinerario = contenido.querySelector<HTMLButtonElement>('#detalle-tab-itinerario')!;
+    const tabServicios = contenido.querySelector<HTMLButtonElement>('#detalle-tab-servicios')!;
+    const salida = vista.salidaSeleccionadaId();
+    expect(itinerario.hidden).toBe(false); expect(servicios.hidden).toBe(true);
+    expect(itinerario.textContent).toContain('Traslado al valle');
+    tabServicios.click(); await renderizar();
+    expect(itinerario.hidden).toBe(true); expect(servicios.hidden).toBe(false);
+    expect(servicios.textContent).toContain('Transporte'); expect(servicios.textContent).toContain('Alojamiento');
+    expect(tabServicios.getAttribute('aria-selected')).toBe('true'); expect(tabItinerario.tabIndex).toBe(-1);
+    tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    await renderizar(); expect(itinerario.hidden).toBe(false); expect(document.activeElement).toBe(tabItinerario);
+    tabItinerario.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await renderizar(); expect(servicios.hidden).toBe(false); expect(document.activeElement).toBe(tabServicios);
+    tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    await renderizar(); expect(itinerario.hidden).toBe(false);
+    expect(vista.salidaSeleccionadaId()).toBe(salida);
+    expect(contenido.querySelectorAll('.salida-item')).toHaveLength(3);
+    http.expectNone('/api/public/paquetes/10');
+  });
+
   it('permite reservar como CLIENTE, valida comprobante y navega a /mis-reservas/:id al recibir 201', async () => {
     sesionActual = { usuarioId: '7', nombre: 'Luis Viajero', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();

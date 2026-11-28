@@ -62,7 +62,12 @@
 
     <div class="detail-layout">
       <div class="detail-description">
-        <section>
+        <div class="detail-tabs" role="tablist" aria-label="Información del paquete" (keydown)="navegarSecciones($event)">
+          @for (item of secciones; track item.id) {
+            <button [id]="'detalle-tab-' + item.id" type="button" role="tab" [attr.aria-controls]="'detalle-panel-' + item.id" [attr.aria-selected]="seccion() === item.id" [attr.tabindex]="seccion() === item.id ? 0 : -1" (click)="seccion.set(item.id)"><i [class]="'bi ' + item.icono" aria-hidden="true"></i>{{ item.titulo }}</button>
+          }
+        </div>
+        <section class="detail-tab-panel" id="detalle-panel-itinerario" role="tabpanel" aria-labelledby="detalle-tab-itinerario" [hidden]="seccion() !== 'itinerario'">
           <h2>Itinerario día a día</h2>
           <ol class="itinerary">
             @for (dia of paquete.itinerario; track dia.numeroDia) {
@@ -77,7 +82,7 @@
           </ol>
         </section>
 
-        <section>
+        <section class="detail-tab-panel" id="detalle-panel-servicios" role="tabpanel" aria-labelledby="detalle-tab-servicios" [hidden]="seccion() !== 'servicios'">
           <h2>Servicios incluidos</h2>
           <ul class="included-list">
             @for (servicio of paquete.servicios; track servicio.id) {

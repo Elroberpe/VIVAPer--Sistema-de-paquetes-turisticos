@@ -49,6 +49,11 @@ export class Detalle {
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
 
   readonly imagenFallida = signal(false);
+  readonly seccion = signal<'itinerario' | 'servicios'>('itinerario');
+  readonly secciones = [
+    { id: 'itinerario', titulo: 'Itinerario', icono: 'bi-calendar2-week' },
+    { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' }
+  ] as const;
   readonly salidaSeleccionadaId = signal<number | null>(null);
   readonly comprobante = signal<File | null>(null);
   readonly errorComprobante = signal('');
@@ -126,6 +131,16 @@ export class Detalle {
         this.form.controls.cantidadPersonas.setValue(Math.max(1, salida.cuposDisponibles));
       }
     });
+  }
+
+  navegarSecciones(event: KeyboardEvent) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const actual = this.secciones.findIndex(s => s.id === this.seccion());
+    const indice = event.key === 'Home' ? 0 : event.key === 'End' ? this.secciones.length - 1 : (actual + (event.key === 'ArrowRight' ? 1 : -1) + this.secciones.length) % this.secciones.length;
+    const seccion = this.secciones[indice].id;
+    this.seccion.set(seccion);
+    (event.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(`#detalle-tab-${seccion}`)?.focus();
   }
 
   etiquetaSalida(salida: SalidaProgramadaResponse): string {

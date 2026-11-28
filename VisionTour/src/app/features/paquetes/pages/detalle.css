@@ -19,6 +19,11 @@
 .detail-layout { display: grid; grid-template-columns: 1fr 390px; gap: 3rem; align-items: start; margin-top: 2.5rem; }
 .detail-description section { margin-bottom: 2.5rem; } .detail-description h2 { font-size: 23px; font-weight: 700; letter-spacing: -.6px; margin: .6rem 0 1rem; } .detail-description p { font-size: 13px; line-height: 1.95; color: #52667b; }
 .detail-copy { white-space: pre-line; }
+.detail-tabs { display: flex; gap: var(--space-lg); margin-bottom: var(--space-lg); border-bottom: 1px solid var(--color-border-control); }
+.detail-tabs button { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 48px; padding: .75rem 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-brand); font-size: var(--type-label-size); line-height: var(--type-label-leading); font-weight: 600; }
+.detail-tabs button[aria-selected="true"] { border-bottom-color: var(--color-action); color: var(--color-action-readable); }
+.detail-tabs i { font-size: 18px; }
+.detail-tab-panel[hidden] { display: none; }
 .itinerary { padding: 0; list-style: none; margin: 1.5rem 0; } .itinerary li { display: flex; gap: 1.2rem; padding-bottom: 1.5rem; position: relative; } .itinerary li > span { z-index: 1; min-width: 32px; height: 32px; background: #fcece5; color: #9e3412; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; } .itinerary li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: 0; left: 15px; border-left: 1px solid #dce2e7; } .itinerary h3 { font-size: 14px; font-weight: 700; padding-top: .35rem; margin-bottom: .5rem; } .itinerary p { font-size: 12px; margin: 0; }
 .included-list { list-style: none; padding: 0; display: grid; gap: .9rem; } .included-list li { display: flex; gap: .65rem; align-items: center; color: #52667b; font-size: 13px; } .included-list i { color: #006e4f; font-size: 17px; }
 .salidas-list { display: grid; gap: .8rem; }
