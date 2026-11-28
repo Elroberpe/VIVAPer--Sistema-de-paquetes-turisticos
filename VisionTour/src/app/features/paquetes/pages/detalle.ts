@@ -33,9 +33,8 @@ export class Detalle {
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
 
   readonly imagenFallida = signal(false);
-  readonly seccion = signal<'itinerario' | 'servicios' | 'salidas'>('salidas');
+  readonly seccion = signal<'itinerario' | 'servicios'>('itinerario');
   readonly secciones = [
-    { id: 'salidas', titulo: 'Salidas disponibles', icono: 'bi-calendar2-check' },
     { id: 'itinerario', titulo: 'Itinerario', icono: 'bi-calendar2-week' },
     { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' }
   ] as const;
@@ -123,12 +122,6 @@ export class Detalle {
     if (salida.permiteReservar) return 'Disponible';
     if (salida.cuposDisponibles === 0) return 'Agotado';
     return 'Reservas cerradas';
-  }
-
-  claseBadgeSalida(salida: SalidaProgramadaResponse): string {
-    if (salida.permiteReservar) return 'badge-disponible';
-    if (salida.cuposDisponibles === 0) return 'badge-agotado';
-    return 'badge-cerrada';
   }
 
   seleccionarSalida(salida: SalidaProgramadaResponse) {

@@ -27,18 +27,6 @@
 .detail-tab-panel[hidden] { display: none; }
 .itinerary { padding: 0; list-style: none; margin: 1.5rem 0; } .itinerary li { display: flex; gap: 1.2rem; padding-bottom: 1.5rem; position: relative; } .itinerary li > span { z-index: 1; min-width: 32px; height: 32px; background: #fcece5; color: #9e3412; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; } .itinerary li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: 0; left: 15px; border-left: 1px solid #dce2e7; } .itinerary h3 { font-size: 14px; font-weight: 700; padding-top: .35rem; margin-bottom: .5rem; } .itinerary p { font-size: 12px; margin: 0; }
 .included-list { list-style: none; padding: 0; display: grid; gap: .9rem; } .included-list li { display: flex; gap: .65rem; align-items: center; color: #52667b; font-size: 13px; } .included-list i { color: #006e4f; font-size: 17px; }
-.salidas-list { display: grid; gap: .8rem; }
-.salida-item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: 1rem 1.15rem; border: 1.5px solid var(--color-border-control); border-radius: var(--radius-control); background: white; text-align: left; transition: border-color .15s ease, box-shadow .15s ease; }
-.salida-item:not(:disabled):hover { border-color: var(--color-brand); }
-.salida-item.is-selected { border-color: var(--color-action); box-shadow: 0 0 0 3px rgba(255, 107, 53, .14); }
-.salida-item.is-disabled { opacity: .72; background: #f8fafc; cursor: not-allowed; }
-.salida-dates strong { display: block; font-size: 13px; color: var(--color-brand); }
-.salida-dates small { font-size: 11px; color: var(--color-text-muted); }
-.salida-badge { font-size: 11px; font-weight: 700; padding: .3rem .65rem; border-radius: var(--radius-full); white-space: nowrap; }
-.badge-disponible { background: var(--color-positive-surface); color: var(--color-positive-text); }
-.badge-agotado { background: var(--color-error-surface); color: var(--color-on-error-surface); }
-.badge-cerrada { background: #fff6e7; color: #9f5b12; }
-.empty-salidas { padding: 1rem; border-radius: var(--radius-control); background: var(--color-subtle); color: var(--color-text-muted); font-size: 13px; display: flex; gap: .6rem; align-items: center; }
 .booking-panel { min-width: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); }
 .booking-title { margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border-control); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-subtle); color: var(--color-brand); font-size: var(--type-title-size); line-height: var(--type-title-leading); font-weight: 800; }
 .booking-body { padding: var(--space-lg); }
@@ -48,6 +36,7 @@
 .booking-field { margin-bottom: var(--space-md); }
 .booking-field .form-label { color: var(--color-brand); font-size: var(--type-body-sm-size); }
 .booking-field .form-select, .booking-field .form-control { min-height: var(--control-height); font-size: var(--type-body-sm-size); }
+.booking-field .form-select { font-size: var(--type-label-sm-size); }
 .booking-personas { position: relative; }
 .booking-personas > i { position: absolute; left: var(--space-md); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
 .booking-personas .form-control { padding-left: var(--space-xl); }

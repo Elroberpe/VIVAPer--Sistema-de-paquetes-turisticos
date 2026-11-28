@@ -107,21 +107,24 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
   });
 
-  it('muestra badges exactos de salida (Disponible, Agotado prioritario, Reservas cerradas) e invita a iniciar sesión al visitante', async () => {
+  it('muestra fecha, cupos y estado en cada opción e invita a iniciar sesión al visitante', async () => {
     harness = await RouterTestingHarness.create('/paquetes/10');
     const req = http.expectOne('/api/public/paquetes/10');
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush(detallePublico);
     await renderizar();
 
-    harness.routeNativeElement!.querySelector<HTMLButtonElement>('#detalle-tab-salidas')!.click();
-    await renderizar();
-    const badges = Array.from(harness.routeNativeElement!.querySelectorAll('.salida-badge')).map(el => el.textContent?.trim());
-    expect(badges).toEqual(['Disponible', 'Agotado', 'Reservas cerradas']);
+    const opciones = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLOptionElement>('#reserva-salida option'));
+    expect(opciones.map(o => o.textContent?.trim())).toEqual([
+      '28 dic. 2026 · 6 cupos · Disponible',
+      '20 dic. 2026 · 0 cupos · Agotado',
+      '29 nov. 2026 · 4 cupos · Reservas cerradas'
+    ]);
+    expect(opciones.map(o => o.disabled)).toEqual([false, true, true]);
     expect(harness.routeNativeElement!.textContent).toContain('Iniciar sesión para reservar');
   });
 
-  it('alterna itinerario, servicios y salidas con clic y teclado sin perder la selección ni consultar otra vez', async () => {
+  it('alterna itinerario y servicios con clic y teclado sin perder la salida elegida ni consultar otra vez', async () => {
     harness = await RouterTestingHarness.create('/paquetes/10');
     http.expectOne('/api/public/paquetes/10').flush(detallePublico);
     await renderizar();
@@ -129,13 +132,12 @@ describe('Módulo público de Paquetes y Reserva', () => {
     const contenido = harness.routeNativeElement!;
     const itinerario = contenido.querySelector<HTMLElement>('#detalle-panel-itinerario')!;
     const servicios = contenido.querySelector<HTMLElement>('#detalle-panel-servicios')!;
-    const salidas = contenido.querySelector<HTMLElement>('#detalle-panel-salidas')!;
     const tabItinerario = contenido.querySelector<HTMLButtonElement>('#detalle-tab-itinerario')!;
     const tabServicios = contenido.querySelector<HTMLButtonElement>('#detalle-tab-servicios')!;
-    const tabSalidas = contenido.querySelector<HTMLButtonElement>('#detalle-tab-salidas')!;
     const salida = vista.salidaSeleccionadaId();
-    expect(itinerario.hidden).toBe(true); expect(servicios.hidden).toBe(true); expect(salidas.hidden).toBe(false);
-    expect(contenido.querySelector('.detail-tabs button')).toBe(tabSalidas);
+    expect(itinerario.hidden).toBe(false); expect(servicios.hidden).toBe(true);
+    expect(contenido.querySelectorAll('.detail-tabs button')).toHaveLength(2);
+    expect(contenido.querySelector('.detail-tabs button')).toBe(tabItinerario);
     expect(itinerario.textContent).toContain('Traslado al valle');
     tabServicios.click(); await renderizar();
     expect(itinerario.hidden).toBe(true); expect(servicios.hidden).toBe(false);
@@ -144,37 +146,36 @@ describe('Módulo público de Paquetes y Reserva', () => {
     tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await renderizar(); expect(itinerario.hidden).toBe(false); expect(document.activeElement).toBe(tabItinerario);
     tabItinerario.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
-    await renderizar(); expect(servicios.hidden).toBe(false); expect(salidas.hidden).toBe(true); expect(document.activeElement).toBe(tabServicios);
+    await renderizar(); expect(servicios.hidden).toBe(false); expect(document.activeElement).toBe(tabServicios);
     tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
-    await renderizar(); expect(salidas.hidden).toBe(false); expect(document.activeElement).toBe(tabSalidas);
+    await renderizar(); expect(itinerario.hidden).toBe(false); expect(document.activeElement).toBe(tabItinerario);
     expect(vista.salidaSeleccionadaId()).toBe(salida);
-    expect(contenido.querySelectorAll('.salida-item')).toHaveLength(3);
+    expect(contenido.querySelector('#detalle-panel-salidas')).toBeNull();
     http.expectNone('/api/public/paquetes/10');
   });
 
-  it('selecciona una salida desde su sección y bloquea las que no permiten reservar', async () => {
-    const disponible = { ...detallePublico.salidas[0], id: 23, cuposDisponibles: 2 };
+  it('selecciona una salida desde la tarjeta y conserva la elección al cambiar de pestaña', async () => {
+    const disponible = { ...detallePublico.salidas[0], id: 23, cuposDisponibles: 1 };
     harness = await RouterTestingHarness.create('/paquetes/10');
     http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, salidas: [...detallePublico.salidas, disponible] });
     await renderizar();
     const contenido = harness.routeNativeElement!;
-    contenido.querySelector<HTMLButtonElement>('#detalle-tab-salidas')!.click(); await renderizar();
-    const botones = contenido.querySelectorAll<HTMLButtonElement>('.salida-item');
-    expect(botones[1].disabled).toBe(true); expect(botones[2].disabled).toBe(true);
-    botones[3].click(); await renderizar();
+    const selector = contenido.querySelector<HTMLSelectElement>('#reserva-salida')!;
+    expect(selector.options[3].textContent).toContain('1 cupo · Disponible');
+    selector.value = '23'; selector.dispatchEvent(new Event('change', { bubbles: true })); await renderizar();
     const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
-    expect(vista.salidaSeleccionadaId()).toBe(23); expect(botones[3].classList.contains('is-selected')).toBe(true);
+    expect(vista.salidaSeleccionadaId()).toBe(23); expect(selector.value).toBe('23');
     contenido.querySelector<HTMLButtonElement>('#detalle-tab-servicios')!.click(); await renderizar();
     expect(vista.salidaSeleccionadaId()).toBe(23); http.expectNone('/api/public/paquetes/10');
   });
 
-  it('presenta un estado vacío en Salidas disponibles cuando el paquete no tiene fechas', async () => {
+  it('deshabilita el selector e informa cuando el paquete no tiene salidas', async () => {
     harness = await RouterTestingHarness.create('/paquetes/10');
     http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, salidas: [] }); await renderizar();
-    harness.routeNativeElement!.querySelector<HTMLButtonElement>('#detalle-tab-salidas')!.click(); await renderizar();
-    const panel = harness.routeNativeElement!.querySelector<HTMLElement>('#detalle-panel-salidas')!;
-    expect(panel.hidden).toBe(false); expect(panel.querySelector('.empty-salidas')?.textContent).toContain('no hay salidas futuras disponibles');
-    expect(panel.querySelector('.salida-item')).toBeNull();
+    const selector = harness.routeNativeElement!.querySelector<HTMLSelectElement>('#reserva-salida')!;
+    expect(selector.disabled).toBe(true); expect(selector.selectedOptions[0].textContent).toBe('Sin salidas disponibles');
+    expect(harness.routeNativeElement!.querySelector('.booking-notice')?.textContent).toContain('no hay salidas disponibles');
+    expect(harness.routeNativeElement!.querySelector('.booking-button')).toBeNull();
   });
 
   it('muestra cantidad y total y lleva al pago con la salida y personas seleccionadas sin crear la reserva', async () => {
@@ -247,7 +248,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(vista.totalCalculado()).toBe(1200);
   });
 
-  it('sincroniza el selector con las salidas de la sección, ajusta los cupos y continúa al pago con la fecha elegida', async () => {
+  it('ajusta los cupos desde el selector y continúa al pago con la fecha elegida', async () => {
     sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();
     const segundaSalida = { ...detallePublico.salidas[0], id: 23, cuposDisponibles: 2 };
@@ -262,11 +263,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(vista.salidaSeleccionadaId()).toBe(23);
     expect(vista.form.controls.cantidadPersonas.value).toBe(2);
     expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#reserva-personas')!.max).toBe('2');
-    expect(harness.routeNativeElement!.querySelector('.salida-item.is-selected')).toBe(harness.routeNativeElement!.querySelectorAll('.salida-item')[3]);
-    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.salida-item')!.click(); await renderizar();
-    expect(selector.value).toBe('20');
-    vista.seleccionarSalidaPorId('21'); expect(vista.salidaSeleccionadaId()).toBe(20);
-    selector.value = '23'; selector.dispatchEvent(new Event('change', { bubbles: true })); await renderizar();
+    vista.seleccionarSalidaPorId('21'); expect(vista.salidaSeleccionadaId()).toBe(23);
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('.booking-button')!.click(); await renderizar();
     expect(TestBed.inject(Router).url).toBe('/paquetes/10/reservar?salidaId=23&personas=2');
     http.expectOne('/api/public/paquetes/10').flush(paquete); await renderizar();

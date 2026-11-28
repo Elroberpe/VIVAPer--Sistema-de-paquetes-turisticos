@@ -66,7 +66,7 @@
             <select #selectorSalida class="form-select" id="reserva-salida" [disabled]="!salidaSeleccionada()" (change)="seleccionarSalidaPorId(selectorSalida.value)">
               @if (!salidaSeleccionada()) { <option value="" selected disabled>Sin salidas disponibles</option> }
               @for (salida of paquete.salidas; track salida.id) {
-                <option [value]="salida.id" [selected]="salidaSeleccionadaId() === salida.id" [disabled]="!salida.permiteReservar">{{ salida.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}{{ !salida.permiteReservar ? ' · ' + etiquetaSalida(salida) : '' }}</option>
+                <option [value]="salida.id" [selected]="salidaSeleccionadaId() === salida.id" [disabled]="!salida.permiteReservar">{{ salida.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} · {{ salida.cuposDisponibles }} {{ salida.cuposDisponibles === 1 ? 'cupo' : 'cupos' }} · {{ etiquetaSalida(salida) }}</option>
               }
             </select>
           </div>
@@ -150,30 +150,6 @@
           </ul>
         </section>
 
-        <section class="detail-tab-panel" id="detalle-panel-salidas" role="tabpanel" aria-labelledby="detalle-tab-salidas" [hidden]="seccion() !== 'salidas'">
-          <h2>Salidas disponibles</h2>
-          @if (!paquete.salidas.length) {
-            <div class="empty-salidas"><i class="bi bi-calendar-x" aria-hidden="true"></i> Por ahora no hay salidas futuras disponibles para este paquete.</div>
-          } @else {
-            <div class="salidas-list">
-              @for (salida of paquete.salidas; track salida.id) {
-                <button
-                  type="button"
-                  class="salida-item"
-                  [class.is-selected]="salidaSeleccionadaId() === salida.id"
-                  [class.is-disabled]="!salida.permiteReservar"
-                  [disabled]="!salida.permiteReservar"
-                  (click)="seleccionarSalida(salida)">
-                  <div class="salida-dates">
-                    <strong>{{ salida.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} — {{ salida.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</strong>
-                    <small>{{ salida.cuposDisponibles }} / {{ salida.cuposTotales }} cupos disponibles</small>
-                  </div>
-                  <span class="salida-badge" [class]="claseBadgeSalida(salida)">{{ etiquetaSalida(salida) }}</span>
-                </button>
-              }
-            </div>
-          }
-        </section>
       </div>
     </div>
   }
