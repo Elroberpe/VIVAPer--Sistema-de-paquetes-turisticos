@@ -158,10 +158,6 @@
             </div>
 
             <div class="quote" aria-live="polite">
-              <div>
-                <span>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }} × {{ form.controls.cantidadPersonas.value }}</span>
-                <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
-              </div>
               <div class="quote-total">
                 <span>Total</span>
                 <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
