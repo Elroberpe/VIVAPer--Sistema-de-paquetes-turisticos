@@ -18,7 +18,7 @@
     <div class="empty-state">
       <i class="bi bi-calendar-x" aria-hidden="true"></i>
       <h1 class="page-heading">Revisa la selección de tu viaje.</h1>
-      <p>El paquete, la salida o la cantidad de personas ya no están disponibles. Vuelve al detalle para elegir una opción vigente.</p>
+      <p>El paquete, la disponibilidad o la cantidad de personas ya no están disponibles. Vuelve al detalle para elegir una opción vigente.</p>
       <a class="btn btn-primary" [routerLink]="paqueteId() ? ['/paquetes', paqueteId()] : ['/paquetes']">Volver a experiencias</a>
     </div>
   } @else {
@@ -115,7 +115,7 @@
         <span class="summary-location"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ paquete.destino }}</span>
         <h3>{{ paquete.nombre }}</h3>
         <dl class="summary-details">
-          <div><dt><i class="bi bi-calendar2-week" aria-hidden="true"></i> Salida</dt><dd>{{ salida()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+          <div><dt><i class="bi bi-calendar2-week" aria-hidden="true"></i> Disponibilidad</dt><dd>{{ salida()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
           <div><dt><i class="bi bi-calendar2-check" aria-hidden="true"></i> Retorno</dt><dd>{{ salida()!.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
           <div><dt><i class="bi bi-clock" aria-hidden="true"></i> Duración</dt><dd>{{ paquete.duracionDias }} {{ paquete.duracionDias === 1 ? 'día' : 'días' }} / {{ paquete.duracionNoches }} {{ paquete.duracionNoches === 1 ? 'noche' : 'noches' }}</dd></div>
           <div><dt><i class="bi bi-people" aria-hidden="true"></i> Personas</dt><dd>{{ estado().personas }}</dd></div>

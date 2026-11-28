@@ -62,13 +62,13 @@
           </div>
 
           <div class="booking-field">
-            <span class="form-label" id="salida-label">Salida</span>
+            <span class="form-label" id="salida-label">Disponibilidad</span>
             <details #selectorSalida class="departure-picker" (keydown.escape)="selectorSalida.open = false; resumenSalida.focus()">
               <summary #resumenSalida id="reserva-salida" class="form-select" aria-labelledby="salida-label reserva-salida">
                 @if (salidaSeleccionada(); as elegida) { {{ elegida.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} }
                 @else { Seleccione Fecha }
               </summary>
-              <div class="departure-options" aria-label="Fechas de salida">
+              <div class="departure-options" aria-label="Disponibilidad">
                 <button type="button" class="departure-option" (click)="salidaSeleccionadaId.set(null); selectorSalida.open = false; resumenSalida.focus()">Seleccione Fecha</button>
                 @for (salida of paquete.salidas; track salida.id) {
                   <button type="button" class="departure-option" [attr.data-salida-id]="salida.id" [attr.aria-pressed]="salidaSeleccionadaId() === salida.id" [disabled]="!salida.permiteReservar" (click)="seleccionarSalida(salida); selectorSalida.open = false; resumenSalida.focus()">
@@ -76,7 +76,7 @@
                     <span class="departure-status" [class.is-available]="salida.permiteReservar" [class.is-sold-out]="salida.cuposDisponibles === 0">{{ etiquetaSalida(salida) }}</span>
                   </button>
                 }
-                @if (!paquete.salidas.length) { <p class="departure-empty">Sin salidas disponibles</p> }
+                @if (!paquete.salidas.length) { <p class="departure-empty">Sin disponibilidad</p> }
               </div>
             </details>
           </div>
@@ -84,7 +84,7 @@
           @if (!haySalidasDisponibles()) {
             <div class="booking-notice">
               <i class="bi bi-info-circle" aria-hidden="true"></i>
-              <p>Por ahora no hay salidas disponibles para reservar este paquete.</p>
+              <p>Por ahora no hay disponibilidad para reservar este paquete.</p>
             </div>
           } @else if (!auth.sesion()) {
             <div class="booking-notice">

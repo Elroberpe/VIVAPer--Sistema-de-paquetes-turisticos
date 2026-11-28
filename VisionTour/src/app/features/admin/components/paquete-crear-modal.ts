@@ -267,11 +267,11 @@ export class PaqueteCrearModal {
         return false;
       }
       if (fechas.has(fecha)) {
-        this.errorSalidas.set('No puedes repetir la misma fecha de salida dentro del paquete.');
+        this.errorSalidas.set('No puedes repetir la misma fecha de disponibilidad dentro del paquete.');
         return false;
       }
       if (!Number.isInteger(cupos) || cupos <= 0) {
-        this.errorSalidas.set('Cada salida debe tener al menos 1 cupo.');
+        this.errorSalidas.set('Cada disponibilidad debe tener al menos 1 cupo.');
         return false;
       }
       fechas.add(fecha);

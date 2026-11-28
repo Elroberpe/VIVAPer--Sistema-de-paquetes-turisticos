@@ -30,6 +30,5 @@
 .detail-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid #edf1f4; }
 .detail-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
 .admin-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 12px; color: #52667b; }
-.add-departure-box { background: #fbfcfd; padding: 14px; border-radius: 10px; border: 1px solid #edf1f4; }
 .services-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 @media (width < 768px) { .salida-editor-row { grid-template-columns: 1fr; } .provider-details { grid-template-columns: 1fr; } }

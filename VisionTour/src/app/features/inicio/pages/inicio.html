@@ -9,7 +9,7 @@
 </section>
 <div class="page-container">
   <div class="hero-search"><vp-buscador /></div>
-  <div class="intro-benefits"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerarios completos</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Salidas con cupos reales</span><span><i class="bi bi-compass" aria-hidden="true"></i> Un país, mil formas de vivirlo</span><span class="preview-label"><span></span> Paquetes vigentes</span></div>
+  <div class="intro-benefits"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerarios completos</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Disponibilidad con cupos reales</span><span><i class="bi bi-compass" aria-hidden="true"></i> Un país, mil formas de vivirlo</span><span class="preview-label"><span></span> Paquetes vigentes</span></div>
 </div>
 
 <section class="page-container section-space" aria-labelledby="destinos-title">
@@ -35,7 +35,7 @@
     } @else if (estadoPaquetes().error) {
       <div class="col-12 empty-state" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><h3>No pudimos cargar las experiencias.</h3><p>{{ estadoPaquetes().error }}</p><button class="btn btn-outline-brand" type="button" (click)="reintentarPaquetes()">Volver a intentar</button></div>
     } @else if (!estadoPaquetes().paquetes.length) {
-      <div class="col-12 empty-state"><i class="bi bi-suitcase-lg" aria-hidden="true"></i><h3>Pronto habrá nuevos paquetes disponibles.</h3><p>Explora nuestros destinos mientras preparamos nuevas salidas.</p></div>
+      <div class="col-12 empty-state"><i class="bi bi-suitcase-lg" aria-hidden="true"></i><h3>Pronto habrá nuevos paquetes disponibles.</h3><p>Explora nuestros destinos mientras preparamos nueva disponibilidad.</p></div>
     } @else {
       @for (paquete of estadoPaquetes().paquetes; track paquete.id) {
         <div class="col-md-6 col-xl-4"><vp-paquete-card [paquete]="paquete" /></div>
@@ -45,7 +45,7 @@
 </div></section>
 
 <section class="page-container section-space" id="como-funciona" aria-labelledby="como-title">
-  <div class="how-layout"><div class="how-intro"><span class="eyebrow">EL VIAJE EMPIEZA AQUÍ</span><h2 id="como-title">Menos vueltas.<br>Más mundo.</h2><p>Tu próxima experiencia, paso a paso.<br>Así de sencillo se siente empezar.</p><a class="text-link" routerLink="/paquetes">Vamos a explorar <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div><div class="how-steps"><article><span class="step-number">01</span><div><h3>Encuentra tu lugar</h3><p>Explora destinos y elige una experiencia que conecte contigo.</p></div><i class="bi bi-compass" aria-hidden="true"></i></article><article><span class="step-number">02</span><div><h3>Elige tu salida</h3><p>Revisa el itinerario, servicios incluidos y cupos disponibles en tiempo real.</p></div><i class="bi bi-calendar2-check" aria-hidden="true"></i></article><article><span class="step-number">03</span><div><h3>Reserva y envía tu comprobante</h3><p>Realiza el abono por Yape, Plin o transferencia y adjunta tu comprobante desde tu cuenta.</p></div><i class="bi bi-suitcase2" aria-hidden="true"></i></article></div></div>
+  <div class="how-layout"><div class="how-intro"><span class="eyebrow">EL VIAJE EMPIEZA AQUÍ</span><h2 id="como-title">Menos vueltas.<br>Más mundo.</h2><p>Tu próxima experiencia, paso a paso.<br>Así de sencillo se siente empezar.</p><a class="text-link" routerLink="/paquetes">Vamos a explorar <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div><div class="how-steps"><article><span class="step-number">01</span><div><h3>Encuentra tu lugar</h3><p>Explora destinos y elige una experiencia que conecte contigo.</p></div><i class="bi bi-compass" aria-hidden="true"></i></article><article><span class="step-number">02</span><div><h3>Elige la disponibilidad</h3><p>Revisa el itinerario, servicios incluidos y cupos disponibles en tiempo real.</p></div><i class="bi bi-calendar2-check" aria-hidden="true"></i></article><article><span class="step-number">03</span><div><h3>Reserva y envía tu comprobante</h3><p>Realiza el abono por Yape, Plin o transferencia y adjunta tu comprobante desde tu cuenta.</p></div><i class="bi bi-suitcase2" aria-hidden="true"></i></article></div></div>
 </section>
 
 <section class="page-container inspiration-wrap"><div class="inspiration"><div><span class="eyebrow">A VECES SOLO HACE FALTA EMPEZAR</span><h2>Tu próxima historia<br>no está en una pantalla.</h2><p>Está en ese lugar que todavía no conoces.</p><a class="btn btn-primary" routerLink="/paquetes">Quiero descubrir Perú <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div><div class="inspiration-art" aria-hidden="true"><i class="bi bi-compass"></i><span>PERÚ<br><small>UN VIAJE, MIL HISTORIAS</small></span></div></div></section>

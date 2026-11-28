@@ -185,8 +185,8 @@ describe('Módulo público de Paquetes y Reserva', () => {
   it('informa cuando el paquete no tiene salidas', async () => {
     harness = await RouterTestingHarness.create('/paquetes/10?salidaId=20');
     http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, salidas: [] }); await renderizar();
-    expect(harness.routeNativeElement!.querySelector('.departure-empty')?.textContent).toBe('Sin salidas disponibles');
-    expect(harness.routeNativeElement!.querySelector('.booking-notice')?.textContent).toContain('no hay salidas disponibles');
+    expect(harness.routeNativeElement!.querySelector('.departure-empty')?.textContent).toBe('Sin disponibilidad');
+    expect(harness.routeNativeElement!.querySelector('.booking-notice')?.textContent).toContain('no hay disponibilidad');
     expect(harness.routeNativeElement!.querySelector('.booking-button')).toBeNull();
   });
 

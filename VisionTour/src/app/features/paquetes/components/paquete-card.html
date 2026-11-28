@@ -19,7 +19,7 @@
     @if (paquete().subtitulo) {
       <p>{{ paquete().subtitulo }}</p>
     }
-    <div class="package-includes"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerario completo</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Salidas programadas</span></div>
+    <div class="package-includes"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerario completo</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Disponibilidad programada</span></div>
     <div class="package-bottom">
       <div><small>Desde</small><strong>{{ paquete().precio | currency:'PEN':'symbol':'1.2-2' }}</strong><span>/ persona</span></div>
       <a class="card-arrow" [routerLink]="['/paquetes', paquete().id]" [queryParams]="contexto()" [attr.aria-label]="'Ver experiencia: ' + paquete().nombre"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>

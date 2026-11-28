@@ -34,7 +34,7 @@
           <dl class="provider-details">
             <div><dt>Estado reserva</dt><dd><span class="status-pill" [class]="claseReserva(d.estadoReserva)">{{ etiquetasReserva[d.estadoReserva] }}</span></dd></div>
             <div><dt>Estado pago</dt><dd><span class="status-pill" [class]="clasePago(d.estadoPago)">{{ etiquetasPago[d.estadoPago] }}</span></dd></div>
-            <div><dt>Salida</dt><dd>{{ d.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} (ID {{ d.salidaId }})</dd></div>
+            <div><dt>Disponibilidad</dt><dd>{{ d.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} (ID {{ d.salidaId }})</dd></div>
             <div><dt>Personas</dt><dd>{{ d.cantidadPersonas }}</dd></div>
             <div><dt>Precio unitario</dt><dd>{{ d.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
             <div><dt>Total congelado</dt><dd><strong>{{ d.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>

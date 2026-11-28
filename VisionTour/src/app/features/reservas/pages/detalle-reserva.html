@@ -72,7 +72,7 @@
       <article class="detail-card">
         <h2>Resumen de reserva y precios congelados</h2>
         <dl class="summary-list">
-          <div><dt>Fecha de salida</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+          <div><dt>Disponibilidad</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
           <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
           <div><dt>Precio unitario congelado</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
           <div><dt>Total congelado</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>

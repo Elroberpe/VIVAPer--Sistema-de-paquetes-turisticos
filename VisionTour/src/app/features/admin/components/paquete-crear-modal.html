@@ -10,7 +10,7 @@
   <div class="provider-tabs" role="tablist" aria-label="Pasos para crear paquete">
     <button type="button" role="tab" [attr.aria-selected]="paso() === 1" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(1)">1. Información e imagen</button>
     <button type="button" role="tab" [attr.aria-selected]="paso() === 2" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(2)">2. Servicios e itinerario</button>
-    <button type="button" role="tab" [attr.aria-selected]="paso() === 3" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(3)">3. Salidas</button>
+    <button type="button" role="tab" [attr.aria-selected]="paso() === 3" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(3)">3. Disponibilidad</button>
   </div>
 
   <div class="dialog-body">
@@ -115,8 +115,8 @@
         @if (paso() === 3) {
           <div class="wizard-step" formArrayName="salidas">
             <div class="services-heading">
-              <h3 class="step-subtitle">Salidas programadas iniciales <span>*</span></h3>
-              <button class="btn btn-outline-brand btn-sm" type="button" (click)="agregarSalida()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar fila</button>
+              <h3 class="step-subtitle">Disponibilidad inicial <span>*</span></h3>
+              <button class="btn btn-outline-brand btn-sm" type="button" (click)="agregarSalida()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar disponibilidad</button>
             </div>
             <p class="field-help mb-3">Fecha mínima permitida: <strong>{{ fechaMinima() }}</strong> (hoy + 2 días). Sin fechas repetidas.</p>
 
@@ -124,14 +124,14 @@
               @for (grupo of salidasArray.controls; track $index) {
                 <div class="salida-editor-row" [formGroupName]="$index">
                   <div>
-                    <label class="form-label" [attr.for]="'sal-fecha-' + $index">Fecha de salida</label>
+                    <label class="form-label" [attr.for]="'sal-fecha-' + $index">Disponibilidad</label>
                     <input class="form-control" [id]="'sal-fecha-' + $index" type="date" [min]="fechaMinima()" formControlName="fechaSalida">
                   </div>
                   <div>
                     <label class="form-label" [attr.for]="'sal-cupos-' + $index">Cupos totales</label>
                     <input class="form-control" [id]="'sal-cupos-' + $index" type="number" min="1" step="1" formControlName="cuposTotales">
                   </div>
-                  <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="salidasArray.length <= 1" aria-label="Quitar salida" (click)="quitarSalida($index)">
+                  <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="salidasArray.length <= 1" aria-label="Quitar disponibilidad" (click)="quitarSalida($index)">
                     <i class="bi bi-trash" aria-hidden="true"></i>
                   </button>
                 </div>

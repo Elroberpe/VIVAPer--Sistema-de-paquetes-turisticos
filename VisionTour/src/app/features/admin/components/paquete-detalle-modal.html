@@ -15,7 +15,7 @@
     } @else if (paquete(); as p) {
       <div class="provider-tabs package-detail-tabs" role="tablist" aria-label="Secciones del detalle del paquete" (keydown)="navegarSecciones($event)">
         @for (item of secciones; track item.id) {
-          <button [id]="'paquete-detalle-tab-' + item.id" type="button" role="tab" [attr.aria-controls]="'paquete-detalle-panel-' + item.id" [attr.aria-selected]="seccion() === item.id" [attr.tabindex]="seccion() === item.id ? 0 : -1" [disabled]="agregandoSalida() || desactivando()" (click)="seccion.set(item.id)"><i [class]="'bi ' + item.icono" aria-hidden="true"></i> {{ item.titulo }}</button>
+          <button [id]="'paquete-detalle-tab-' + item.id" type="button" role="tab" [attr.aria-controls]="'paquete-detalle-panel-' + item.id" [attr.aria-selected]="seccion() === item.id" [attr.tabindex]="seccion() === item.id ? 0 : -1" [disabled]="desactivando()" (click)="seccion.set(item.id)"><i [class]="'bi ' + item.icono" aria-hidden="true"></i> {{ item.titulo }}</button>
         }
       </div>
       <div class="package-detail-panel" id="paquete-detalle-panel-general" role="tabpanel" aria-labelledby="paquete-detalle-tab-general" [hidden]="seccion() !== 'general'">
@@ -59,10 +59,10 @@
 
       <div class="package-detail-panel" id="paquete-detalle-panel-disponibilidad" role="tabpanel" aria-labelledby="paquete-detalle-tab-disponibilidad" [hidden]="seccion() !== 'disponibilidad'">
         <section class="detail-section">
-          <h3>Salidas registradas ({{ p.salidas.length }})</h3>
+          <h3>Disponibilidad registrada ({{ p.salidas.length }})</h3>
           <div class="table-scroll">
             <table class="management-table">
-              <thead><tr><th>Inicio</th><th>Fin</th><th>Cupos</th><th>Estado</th><th>Reservable</th></tr></thead>
+              <thead><tr><th>Disponibilidad</th><th>Fin</th><th>Cupos</th><th>Estado</th><th>Reservable</th></tr></thead>
               <tbody>
                 @for (s of p.salidas; track s.id) {
                   <tr>
@@ -78,25 +78,6 @@
           </div>
         </section>
 
-        @if (p.estado === 'PUBLICADO') {
-          <section class="detail-section add-departure-box">
-            <h3>Agregar nueva salida</h3>
-            <form class="salida-editor-row" [formGroup]="salidaForm" (ngSubmit)="agregarSalida()">
-              <div>
-                <label class="form-label" for="add-sal-fecha">Fecha de salida</label>
-                <input class="form-control" id="add-sal-fecha" type="date" [min]="fechaMinima()" formControlName="fechaSalida">
-              </div>
-              <div>
-                <label class="form-label" for="add-sal-cupos">Cupos totales</label>
-                <input class="form-control" id="add-sal-cupos" type="number" min="1" step="1" formControlName="cuposTotales">
-              </div>
-              <button class="btn btn-primary btn-sm" type="submit" [disabled]="agregandoSalida()">
-                @if (agregandoSalida()) { Agregando… } @else { Agregar salida }
-              </button>
-            </form>
-            @if (errorSalida()) { <p class="field-error mt-2" role="alert">{{ errorSalida() }}</p> }
-          </section>
-        }
       </div>
 
       @if (errorAccion()) { <div class="form-save-error" role="alert">{{ errorAccion() }}</div> }

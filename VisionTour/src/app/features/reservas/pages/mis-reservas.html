@@ -23,7 +23,7 @@
     <div class="empty-state">
       <i class="bi bi-suitcase-lg" aria-hidden="true"></i>
       <h2>Aún no tienes reservas registradas.</h2>
-      <p>Elige un paquete turístico, selecciona una salida disponible y adjunta tu comprobante para comenzar.</p>
+      <p>Elige un paquete turístico, selecciona una disponibilidad y adjunta tu comprobante para comenzar.</p>
       <a class="btn btn-primary" routerLink="/paquetes">Ver paquetes disponibles</a>
     </div>
   } @else {
@@ -41,7 +41,7 @@
             </div>
             <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
             <div class="booking-meta">
-              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Salida: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
               <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
               <span><i class="bi bi-clock" aria-hidden="true"></i> Registrada: {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</span>
             </div>

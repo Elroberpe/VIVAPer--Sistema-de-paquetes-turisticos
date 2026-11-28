@@ -151,7 +151,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(crear.dialog().nativeElement.open).toBe(false);
   });
 
-  it('consulta detalle admin, agrega salida y desactiva paquete PUBLICADO con confirmación', async () => {
+  it('consulta detalle admin y desactiva paquete PUBLICADO con confirmación', async () => {
     await abrir();
     const det = vista.detalleModal();
     det.abrir(10);
@@ -160,15 +160,6 @@ describe('Panel Admin — Paquetes', () => {
     await renderizar();
 
     expect(det.dialog().nativeElement.textContent).toContain('Turismo Express');
-
-    // Agrega salida en fecha futura válida.
-    det.salidaForm.setValue({ fechaSalida: '2027-01-15', cuposTotales: 18 });
-    const add = det.agregarSalida();
-    const postSalida = http.expectOne('/api/paquetes/10/salidas');
-    expect(postSalida.request.method).toBe('POST');
-    postSalida.flush({ id: 21, fechaSalida: '2027-01-15', fechaRetorno: '2027-01-16', cuposTotales: 18, cuposDisponibles: 18, estado: 'DISPONIBLE', permiteReservar: true });
-    await add;
-    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
 
     // Desactiva paquete con confirmación.
     const des = det.desactivar();
@@ -183,7 +174,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(confirmar).toHaveBeenCalledTimes(1);
   });
 
-  it('organiza el detalle en cuatro secciones, conserva la nueva salida al navegar y abre en Info general', async () => {
+  it('organiza el detalle en cuatro secciones, muestra la disponibilidad sin formulario de alta y abre en Info general', async () => {
     await abrir();
     const det = vista.detalleModal();
     det.abrir(10);
@@ -202,9 +193,10 @@ describe('Panel Admin — Paquetes', () => {
     tab('servicios').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
     await renderizar();
     expect(panel('disponibilidad').hidden).toBe(false); expect(document.activeElement).toBe(tab('disponibilidad'));
-    det.salidaForm.setValue({ fechaSalida: '2027-01-15', cuposTotales: 18 });
+    expect(panel('disponibilidad').querySelector('form')).toBeNull();
+    expect(panel('disponibilidad').textContent).toContain('Disponibilidad registrada');
+    expect(panel('disponibilidad').textContent).toContain('2026-12-20');
     tab('general').click(); await renderizar(); tab('disponibilidad').click(); await renderizar();
-    expect(det.salidaForm.getRawValue()).toEqual({ fechaSalida: '2027-01-15', cuposTotales: 18 });
     http.expectNone('/api/paquetes/10'); http.expectNone('/api/paquetes/10/imagen');
     det.cerrar(); det.abrir(10);
     http.expectOne('/api/paquetes/10').flush(detalle);
