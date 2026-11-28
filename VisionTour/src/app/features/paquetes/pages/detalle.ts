@@ -74,6 +74,7 @@ export class Detalle {
     const id = this.salidaSeleccionadaId();
     return salidas.find(s => s.id === id && s.permiteReservar) ?? null;
   });
+  readonly haySalidasDisponibles = computed(() => this.estado().paquete?.salidas.some(s => s.permiteReservar) ?? false);
 
   readonly totalCalculado = computed(() => {
     const precio = this.estado().paquete?.precio ?? 0;
@@ -91,12 +92,12 @@ export class Detalle {
       const paquete = this.estado().paquete;
       this.imagenFallida.set(false);
       if (!paquete) {
-        this.salidaSeleccionadaId.set(null);
+        if (!this.estado().cargando) this.salidaSeleccionadaId.set(null);
         return;
       }
-      const actualId = this.salidaSeleccionadaId() ?? Number(this.route.snapshot.queryParamMap.get('salidaId'));
+      const actualId = this.salidaSeleccionadaId();
       const sigueDisponible = paquete.salidas.some(s => s.id === actualId && s.permiteReservar);
-      this.salidaSeleccionadaId.set(sigueDisponible ? actualId : paquete.salidas.find(s => s.permiteReservar)?.id ?? null);
+      this.salidaSeleccionadaId.set(sigueDisponible ? actualId : null);
     });
 
     effect(() => {

@@ -40,6 +40,19 @@
 .booking-personas { position: relative; }
 .booking-personas > i { position: absolute; left: var(--space-md); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
 .booking-personas .form-control { padding-left: var(--space-xl); }
+.departure-picker { position: relative; }
+.departure-picker summary { display: flex; align-items: center; min-height: var(--control-height); font-size: var(--type-body-sm-size); cursor: pointer; list-style: none; }
+.departure-picker summary::-webkit-details-marker { display: none; }
+.departure-options { position: absolute; inset: calc(100% + 4px) 0 auto; z-index: 5; max-height: 280px; overflow-y: auto; padding: var(--space-xs); border: 1px solid var(--color-border-control); border-radius: var(--radius-control); background: var(--color-card); box-shadow: var(--shadow-card); }
+.departure-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); width: 100%; min-height: 44px; padding: var(--space-sm); border: 0; border-radius: var(--radius-default); background: transparent; color: var(--color-brand); text-align: left; font-size: var(--type-label-sm-size); }
+.departure-option:hover:not(:disabled), .departure-option[aria-pressed="true"] { background: var(--color-subtle); }
+.departure-option:disabled { opacity: .7; cursor: not-allowed; }
+.departure-option strong, .departure-option small { display: block; }
+.departure-option small { margin-top: var(--space-xs); color: var(--color-text-muted); }
+.departure-status { padding: .25rem .45rem; border-radius: var(--radius-full); background: var(--color-subtle); font-size: 10px; font-weight: 700; }
+.departure-status.is-available { background: var(--color-positive-surface); color: var(--color-positive-text); }
+.departure-status.is-sold-out { background: var(--color-error-surface); color: var(--color-on-error-surface); }
+.departure-empty { margin: 0; padding: var(--space-sm); color: var(--color-text-muted); font-size: var(--type-label-sm-size); }
 .booking-notice { display: flex; gap: .75rem; align-items: flex-start; padding: 1rem; border-radius: var(--radius-control); background: var(--color-subtle); font-size: 12px; color: var(--color-brand); }
 .booking-notice p { margin: 0; line-height: 1.65; }
 .quote { margin-top: 1rem; } .quote > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .55rem; font-size: 12px; color: #52667b; } .quote .quote-total { margin-top: .35rem; border-top: 1px solid var(--color-border-subtle); color: var(--color-brand); font-size: 13px; font-weight: 700; } .quote-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
