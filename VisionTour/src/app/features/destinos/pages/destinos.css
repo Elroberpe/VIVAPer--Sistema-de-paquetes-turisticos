@@ -14,7 +14,7 @@
 .destinations-search input::placeholder { color: var(--color-text-muted); opacity: 1; }
 .destinations-search .btn:disabled { --bs-btn-disabled-bg: var(--color-action-readable); --bs-btn-disabled-border-color: var(--color-action-readable); --bs-btn-disabled-color: var(--color-on-action); min-width: 88px; opacity: 1; }
 .destinations-list { margin-top: 0; margin-bottom: 0; }
-.destinations-content { padding-top: var(--space-lg); }
+.destinations-content { margin-top: var(--space-xl); }
 @media (width < 768px) { .destinations-banner-content { padding-block: var(--space-lg); } }
 
 .destination-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
