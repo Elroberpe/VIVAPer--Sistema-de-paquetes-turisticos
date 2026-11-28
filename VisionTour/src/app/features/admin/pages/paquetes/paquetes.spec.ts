@@ -182,4 +182,33 @@ describe('Panel Admin — Paquetes', () => {
     http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
     expect(confirmar).toHaveBeenCalledTimes(1);
   });
+
+  it('organiza el detalle en cuatro secciones, conserva la nueva salida al navegar y abre en Info general', async () => {
+    await abrir();
+    const det = vista.detalleModal();
+    det.abrir(10);
+    http.expectOne('/api/paquetes/10').flush(detalle);
+    http.expectOne('/api/paquetes/10/imagen').flush(new Blob(['img'], { type: 'image/jpeg' }));
+    await renderizar();
+    const modal = det.dialog().nativeElement;
+    const tab = (id: string) => modal.querySelector<HTMLButtonElement>(`#paquete-detalle-tab-${id}`)!;
+    const panel = (id: string) => modal.querySelector<HTMLElement>(`#paquete-detalle-panel-${id}`)!;
+    expect(Array.from(modal.querySelectorAll('[role="tab"]')).map(t => t.textContent?.trim())).toEqual(['Info general', 'Itinerario', 'Servicios', 'Disponibilidad']);
+    expect(panel('general').hidden).toBe(false); expect(panel('disponibilidad').hidden).toBe(true);
+    tab('itinerario').click(); await renderizar();
+    expect(panel('itinerario').hidden).toBe(false); expect(panel('itinerario').textContent).toContain('Llegada');
+    tab('servicios').click(); await renderizar();
+    expect(panel('servicios').hidden).toBe(false); expect(panel('servicios').textContent).toContain('Turismo Express');
+    tab('servicios').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await renderizar();
+    expect(panel('disponibilidad').hidden).toBe(false); expect(document.activeElement).toBe(tab('disponibilidad'));
+    det.salidaForm.setValue({ fechaSalida: '2027-01-15', cuposTotales: 18 });
+    tab('general').click(); await renderizar(); tab('disponibilidad').click(); await renderizar();
+    expect(det.salidaForm.getRawValue()).toEqual({ fechaSalida: '2027-01-15', cuposTotales: 18 });
+    http.expectNone('/api/paquetes/10'); http.expectNone('/api/paquetes/10/imagen');
+    det.cerrar(); det.abrir(10);
+    http.expectOne('/api/paquetes/10').flush(detalle);
+    http.expectOne('/api/paquetes/10/imagen').flush(new Blob(['img'], { type: 'image/jpeg' })); await renderizar();
+    expect(det.seccion()).toBe('general'); expect(panel('general').hidden).toBe(false);
+  });
 });

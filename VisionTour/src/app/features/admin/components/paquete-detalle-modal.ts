@@ -30,6 +30,13 @@ export class PaqueteDetalleModal {
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
 
   readonly paquete = signal<PaqueteDetalleResponse | null>(null);
+  readonly seccion = signal<'general' | 'itinerario' | 'servicios' | 'disponibilidad'>('general');
+  readonly secciones = [
+    { id: 'general', titulo: 'Info general', icono: 'bi-info-circle' },
+    { id: 'itinerario', titulo: 'Itinerario', icono: 'bi-calendar2-week' },
+    { id: 'servicios', titulo: 'Servicios', icono: 'bi-layers' },
+    { id: 'disponibilidad', titulo: 'Disponibilidad', icono: 'bi-calendar2-check' }
+  ] as const;
   readonly imagenUrl = signal<string | null>(null);
   readonly cargando = signal(false);
   readonly error = signal('');
@@ -52,6 +59,7 @@ export class PaqueteDetalleModal {
   abrir(id: number) {
     if (!Number.isInteger(id) || id <= 0 || !this.auth.esAdministrador()) return;
     this.idActual = id;
+    this.seccion.set('general');
     this.fechaMinima.set(fechaMinimaSalidaLima());
     this.salidaForm.reset({ fechaSalida: this.fechaMinima(), cuposTotales: 10 });
     this.error.set('');
@@ -81,6 +89,15 @@ export class PaqueteDetalleModal {
         this.cargando.set(false);
       }
     });
+  }
+
+  navegarSecciones(event: KeyboardEvent) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || this.agregandoSalida() || this.desactivando()) return;
+    event.preventDefault();
+    const actual = this.secciones.findIndex(s => s.id === this.seccion());
+    const indice = event.key === 'Home' ? 0 : event.key === 'End' ? this.secciones.length - 1 : (actual + (event.key === 'ArrowRight' ? 1 : -1) + this.secciones.length) % this.secciones.length;
+    this.seccion.set(this.secciones[indice].id);
+    (event.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(`#paquete-detalle-tab-${this.seccion()}`)?.focus();
   }
 
   private cargarImagen(id: number) {
