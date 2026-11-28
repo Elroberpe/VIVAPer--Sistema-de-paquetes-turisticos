@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,7 +9,6 @@ import { appConfig } from '../../../app.config';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { AuthRepository } from '../../auth/data-access/auth.repository';
 import { SesionAdmin } from '../../auth/models/sesion';
-import { CANAL_OFICIAL_AGENCIA } from '../../reservas/models/reserva';
 import { PaqueteDetallePublicoResponse, PaquetesPaginaResponse } from '../models/paquete-api';
 import { Catalogo } from './catalogo';
 import { Detalle } from './detalle';
@@ -148,7 +147,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
     http.expectNone('/api/public/paquetes/10');
   });
 
-  it('permite reservar como CLIENTE, valida comprobante y navega a /mis-reservas/:id al recibir 201', async () => {
+  it('muestra cantidad numérica y total sin campos de pago, y deja Reservar ahora para la página futura', async () => {
     sesionActual = { usuarioId: '7', nombre: 'Luis Viajero', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();
 
@@ -157,55 +156,48 @@ describe('Módulo público de Paquetes y Reserva', () => {
     await renderizar();
 
     const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
-    vista.form.patchValue({ cantidadPersonas: 2, metodoPago: 'YAPE' });
+    const tarjeta = harness.routeNativeElement!.querySelector('.booking-panel')!;
+    const cantidad = tarjeta.querySelector<HTMLInputElement>('#reserva-personas')!;
+    expect(cantidad.type).toBe('number'); expect(cantidad.min).toBe('1'); expect(cantidad.max).toBe('6'); expect(cantidad.step).toBe('1');
+    cantidad.value = '2'; cantidad.dispatchEvent(new Event('input', { bubbles: true })); await renderizar();
     expect(vista.totalCalculado()).toBe(800);
-
-    // Rechaza archivo inválido sin enviar POST.
-    vista.comprobante.set(new File(['x'], 'doc.pdf', { type: 'application/pdf' }));
-    await vista.enviarReserva();
-    expect(vista.errorComprobante()).toContain('JPG, PNG o WEBP');
-    http.expectNone('/api/reservas');
-
-    // Envía reserva válida y navega a /mis-reservas/51.
-    vista.comprobante.set(new File(['img'], 'yape.png', { type: 'image/png' }));
-    const envio = vista.enviarReserva();
-    const post = http.expectOne('/api/reservas');
-    expect(post.request.method).toBe('POST');
-    expect(post.request.headers.get('Authorization')).toBe('Bearer jwt-cliente');
-    post.flush({ id: 51 }, { status: 201, statusText: 'Created' });
-    await envio;
-
-    // Al navegar a /mis-reservas/51, la nueva vista consulta detalle y comprobante.
-    await vi.waitFor(() => {
-      expect(TestBed.inject(Router).url).toBe('/mis-reservas/51');
-    });
-    http.match(r => r.url.startsWith('/api/reservas/51')).forEach(r =>
-      r.request.responseType === 'blob' ? r.flush(new Blob(['img'])) : r.flush({ id: 51, paqueteNombre: 'Machu Picchu Clásico', fechaSalida: '2026-12-28', cantidadPersonas: 2, precioUnitario: 400, precioTotal: 800, estadoReserva: 'PENDIENTE', estadoPago: 'EN_REVISION', metodoPago: 'YAPE', numeroVersion: 1, fechaReserva: '2026-12-25T09:00:00', fechaVencimientoCorreccion: null, reenvioUtilizado: false, motivoObservacion: null, requiereRevisionManual: false, permiteReenvio: false, resultadoCierre: null, detalleAdministrativo: null, salidaId: 20 })
-    );
+    expect(tarjeta.querySelector('select, input[type="file"]')).toBeNull();
+    expect(tarjeta.textContent).not.toMatch(/Pago fuera del sistema|Método de pago utilizado|Comprobante de pago|Confirmar y enviar comprobante/);
+    const reservar = tarjeta.querySelector<HTMLButtonElement>('.booking-button')!;
+    expect(reservar.textContent).toContain('Reservar ahora'); expect(reservar.disabled).toBe(false);
+    reservar.click(); await renderizar();
+    expect(TestBed.inject(Router).url).toBe('/paquetes/10'); http.expectNone('/api/reservas');
   });
 
-  it('muestra alerta con CANAL_OFICIAL_AGENCIA ante 409 PRECIO_CAMBIADO sin pedir pagar de nuevo', async () => {
+  it.each([0, -1, 1.5, 7, null])('rechaza una cantidad inválida (%s) y no permite continuar', async valor => {
     sesionActual = { usuarioId: '7', nombre: 'Luis Viajero', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();
-
     harness = await RouterTestingHarness.create('/paquetes/10');
     http.expectOne('/api/public/paquetes/10').flush(detallePublico);
     await renderizar();
-
     const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
-    vista.comprobante.set(new File(['img'], 'yape.png', { type: 'image/png' }));
-    const envio = vista.enviarReserva();
+    const cantidad = harness.routeNativeElement!.querySelector<HTMLInputElement>('#reserva-personas')!;
+    cantidad.value = valor === null ? '' : String(valor); cantidad.dispatchEvent(new Event('input', { bubbles: true }));
+    cantidad.dispatchEvent(new Event('blur')); await renderizar();
+    expect(vista.form.controls.cantidadPersonas.invalid).toBe(true);
+    expect(harness.routeNativeElement!.querySelector('#reserva-personas-error')?.textContent).toContain('entre 1 y 6');
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('.booking-button')!.disabled).toBe(true);
+    if (valor === null) expect(vista.totalCalculado()).toBe(0);
+    http.expectNone('/api/reservas');
+  });
 
-    http.expectOne('/api/reservas').flush(
-      { codigo: 'PRECIO_CAMBIADO', mensaje: 'El precio actual es S/ 450.00.' },
-      { status: 409, statusText: 'Conflict' }
-    );
-    await envio;
-    http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, precio: 450 });
+  it('ajusta la cantidad y su máximo al cambiar a una salida con menos cupos', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis Viajero', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+    const salida = { ...detallePublico.salidas[0], id: 23, cuposDisponibles: 2 };
+    harness = await RouterTestingHarness.create('/paquetes/10');
+    http.expectOne('/api/public/paquetes/10').flush({ ...detallePublico, salidas: [...detallePublico.salidas, salida] });
     await renderizar();
-
-    expect(vista.conflictoConPago()).toBe(true);
-    expect(harness.routeNativeElement!.textContent).toContain(CANAL_OFICIAL_AGENCIA.email);
-    expect(harness.routeNativeElement!.textContent).toContain('no vuelvas a pagar');
+    const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
+    vista.form.controls.cantidadPersonas.setValue(6); await renderizar();
+    vista.seleccionarSalida(salida); await renderizar();
+    expect(vista.form.controls.cantidadPersonas.value).toBe(2); expect(vista.totalCalculado()).toBe(800);
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#reserva-personas')!.max).toBe('2');
+    http.expectNone('/api/reservas');
   });
 });

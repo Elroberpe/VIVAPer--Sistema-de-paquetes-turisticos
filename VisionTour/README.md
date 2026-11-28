@@ -33,7 +33,7 @@ El resultado de producción queda en `dist/vivaperu/browser`. El hosting de una 
 
 Las fechas de ejemplo se generan a 21, 28 y 42 días de la fecha de apertura de la aplicación. La segunda salida aparece agotada para comprobar ese estado. Los paquetes tienen ocho cupos en las otras dos salidas. El filtro de fecha es exacto; dejarlo vacío permite explorar todas las salidas disponibles.
 
-La consulta de viaje muestra un resumen en SweetAlert2. Los formularios de reserva y los pagos simulados pertenecen a la siguiente entrega; todavía no se crean reservas ni se procesan pagos.
+En el detalle de paquetes, la tarjeta Reserva tu viaje muestra precio, salida seleccionada, cantidad de personas y total. La cantidad es un número entero entre uno y los cupos disponibles. Reservar ahora queda preparado para la futura página completa de reserva: por ahora no navega ni crea reservas desde esta tarjeta. El método de pago y el comprobante se solicitarán en esa página. Los contratos y repositorios de Reservas y Pagos se conservan.
 
 ## Destinos para visitantes
 

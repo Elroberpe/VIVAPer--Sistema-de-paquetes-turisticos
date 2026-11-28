@@ -43,15 +43,8 @@
 .booking-form-title { font-size: 15px; font-weight: 700; margin-bottom: 1rem; }
 .booking-notice { display: flex; gap: .75rem; align-items: flex-start; padding: 1rem; border-radius: var(--radius-control); background: var(--color-subtle); font-size: 12px; color: var(--color-brand); }
 .booking-notice p { margin: 0; line-height: 1.65; }
-.payment-warning { display: flex; gap: .7rem; align-items: flex-start; padding: .85rem 1rem; margin-bottom: 1.15rem; border-radius: var(--radius-control); background: #fff8ed; border: 1px solid #f7dfc0; color: #7a450b; font-size: 11px; }
-.payment-warning i { font-size: 16px; margin-top: 2px; }
-.payment-warning p { margin: .25rem 0 0; line-height: 1.55; }
 .quote { margin-top: 1rem; } .quote > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .55rem; font-size: 12px; color: #52667b; } .quote .quote-total { margin-top: .35rem; border-top: 1px solid var(--color-border-subtle); color: var(--color-brand); font-size: 13px; font-weight: 700; } .quote-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
-.file-selected { display: block; margin-top: .4rem; font-size: 11px; color: var(--color-positive-text); }
 .field-error { color: var(--color-error); font-size: 11px; margin: .4rem 0 0; }
-.conflict-alert { margin-top: 1rem; padding: 1rem; border-radius: var(--radius-control); background: var(--color-error-surface); color: var(--color-on-error-surface); font-size: 12px; line-height: 1.6; }
-.conflict-alert p { margin-bottom: .5rem; }
-.agency-contact { margin: .35rem 0 0; padding-left: 1.1rem; }
 .booking-button { width: 100%; margin-top: 1.15rem; }
 @media (width < 1000px) { .detail-hero { gap: var(--space-lg); } .detail-heading h1 { font-size: var(--type-headline-md-size); line-height: var(--type-headline-md-leading); } .detail-layout { grid-template-columns: 1fr 330px; gap: 2rem; } }
 @media (width < 768px) { .detail-page { padding-top: 1.5rem; } .detail-hero { grid-template-columns: 1fr; } .detail-image, .detail-image-fallback { aspect-ratio: 16 / 10; } .detail-layout { grid-template-columns: 1fr; gap: 1.5rem; } .booking-panel { position: static; } }

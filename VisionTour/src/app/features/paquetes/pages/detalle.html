@@ -149,22 +149,13 @@
         } @else {
           <h2 id="reserva-titulo" class="booking-form-title">Reservar salida del {{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</h2>
 
-          <div class="payment-warning" role="note">
-            <i class="bi bi-wallet2" aria-hidden="true"></i>
-            <div>
-              <strong>Pago fuera del sistema</strong>
-              <p>Realiza el abono por Yape, Plin o Transferencia antes de enviar este formulario y adjunta tu comprobante. El precio y los cupos pueden cambiar hasta confirmar el envío.</p>
-            </div>
-          </div>
-
-          <form [formGroup]="form" (ngSubmit)="enviarReserva()" novalidate>
+          <div [formGroup]="form">
             <div class="mb-3">
               <label class="form-label" for="reserva-personas">Cantidad de personas</label>
-              <select class="form-select" id="reserva-personas" formControlName="cantidadPersonas">
-                @for (n of opcionesPersonas(); track n) {
-                  <option [ngValue]="n">{{ n }} {{ n === 1 ? 'persona' : 'personas' }}</option>
-                }
-              </select>
+              <input class="form-control" id="reserva-personas" type="number" formControlName="cantidadPersonas" min="1" [max]="salidaSeleccionada()!.cuposDisponibles" step="1" required [attr.aria-invalid]="form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid" aria-describedby="reserva-personas-error">
+              @if (form.controls.cantidadPersonas.touched && form.controls.cantidadPersonas.invalid) {
+                <p class="field-error" id="reserva-personas-error">Ingresa un número entero entre 1 y {{ salidaSeleccionada()!.cuposDisponibles }}.</p>
+              }
             </div>
 
             <div class="quote" aria-live="polite">
@@ -173,50 +164,13 @@
                 <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
               </div>
               <div class="quote-total">
-                <span>Total a abonar</span>
+                <span>Total</span>
                 <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
               </div>
             </div>
 
-            <div class="mb-3 mt-3">
-              <label class="form-label" for="reserva-metodo">Método de pago utilizado</label>
-              <select class="form-select" id="reserva-metodo" formControlName="metodoPago">
-                @for (metodo of metodosPago; track metodo.valor) {
-                  <option [value]="metodo.valor">{{ metodo.etiqueta }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label" for="reserva-comprobante">Comprobante de pago (JPG, PNG o WEBP, máx. 5 MiB)</label>
-              <input class="form-control" id="reserva-comprobante" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)">
-              @if (comprobante()) {
-                <small class="file-selected"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> {{ comprobante()!.name }}</small>
-              }
-              @if (errorComprobante()) {
-                <p class="field-error" role="alert">{{ errorComprobante() }}</p>
-              }
-            </div>
-
-            @if (errorReserva()) {
-              <div class="conflict-alert" role="alert">
-                <p><strong>No se pudo completar la reserva:</strong> {{ errorReserva() }}</p>
-                @if (conflictoConPago()) {
-                  <p class="mb-1">Si ya realizaste el pago fuera del sistema, <strong>no vuelvas a pagar</strong>. Comunícate con nuestro canal oficial:</p>
-                  <ul class="agency-contact">
-                    <li><strong>{{ canalAgencia.nombre }}</strong></li>
-                    <li>Teléfono / WhatsApp: <a [href]="canalAgencia.whatsapp" target="_blank" rel="noopener">{{ canalAgencia.telefono }}</a></li>
-                    <li>Correo: <a [href]="'mailto:' + canalAgencia.email">{{ canalAgencia.email }}</a></li>
-                  </ul>
-                }
-              </div>
-            }
-
-            <button class="btn btn-primary booking-button" type="submit" [disabled]="enviandoReserva()">
-              @if (enviandoReserva()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Enviando reserva… }
-              @else { Confirmar y enviar comprobante <i class="bi bi-arrow-right" aria-hidden="true"></i> }
-            </button>
-          </form>
+            <button class="btn btn-primary booking-button" type="button" [disabled]="form.invalid">Reservar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          </div>
         }
       </aside>
     </div>

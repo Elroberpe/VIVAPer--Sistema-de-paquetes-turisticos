@@ -2,18 +2,14 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, catchError, combineLatest, firstValueFrom, map, of, startWith, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { FavoritosService } from '../../../core/services/favoritos.service';
-import { extraerCodigoError, mensajeErrorApi } from '../../../core/http/api-error';
-import { validarArchivoImagen } from '../../../shared/validators/imagen-archivo';
+import { mensajeErrorApi } from '../../../core/http/api-error';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaqueteDetallePublicoResponse, SalidaProgramadaResponse } from '../models/paquete-api';
-import { ReservasRepository } from '../../reservas/data-access/reservas.repository';
-import { CANAL_OFICIAL_AGENCIA, MetodoPago } from '../../reservas/models/reserva';
-import { OPCIONES_METODO_PAGO } from '../../reservas/models/reserva-presentacion';
 
 const estadoInicial = {
   cargando: true,
@@ -21,13 +17,6 @@ const estadoInicial = {
   noDisponible: false,
   paquete: null as PaqueteDetallePublicoResponse | null
 };
-
-const CODIGOS_CONFLICTO_RESERVA = new Set([
-  'PRECIO_CAMBIADO',
-  'CUPOS_INSUFICIENTES',
-  'SALIDA_NO_ELEGIBLE',
-  'PLAZO_RESERVA_CERRADO'
-]);
 
 @Component({
   selector: 'vp-detalle',
@@ -37,15 +26,11 @@ const CODIGOS_CONFLICTO_RESERVA = new Set([
 })
 export class Detalle {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly repo = inject(PaquetesRepository);
-  private readonly reservasRepo = inject(ReservasRepository);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
   readonly auth = inject(AuthSessionService);
   readonly favoritos = inject(FavoritosService);
-  readonly canalAgencia = CANAL_OFICIAL_AGENCIA;
-  readonly metodosPago = OPCIONES_METODO_PAGO;
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
 
   readonly imagenFallida = signal(false);
@@ -55,11 +40,6 @@ export class Detalle {
     { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' }
   ] as const;
   readonly salidaSeleccionadaId = signal<number | null>(null);
-  readonly comprobante = signal<File | null>(null);
-  readonly errorComprobante = signal('');
-  readonly enviandoReserva = signal(false);
-  readonly errorReserva = signal('');
-  readonly conflictoConPago = signal(false);
 
   readonly estado = toSignal(combineLatest([this.route.paramMap, this.recarga]).pipe(
     switchMap(([params]) => {
@@ -85,8 +65,7 @@ export class Detalle {
   ), { initialValue: estadoInicial });
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
-    metodoPago: ['YAPE' as MetodoPago, Validators.required]
+    cantidadPersonas: [1, [Validators.required, Validators.min(1), Validators.pattern(/^[0-9]+$/)]]
   });
 
   private readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -97,15 +76,10 @@ export class Detalle {
     return salidas.find(s => s.id === id && s.permiteReservar) ?? null;
   });
 
-  readonly opcionesPersonas = computed(() => {
-    const max = this.salidaSeleccionada()?.cuposDisponibles ?? 0;
-    return Array.from({ length: max }, (_, i) => i + 1);
-  });
-
   readonly totalCalculado = computed(() => {
     const precio = this.estado().paquete?.precio ?? 0;
-    const personas = Number(this.valores().cantidadPersonas ?? 1);
-    return Number.isFinite(personas) && personas > 0 ? precio * personas : 0;
+    const personas = Number(this.valores().cantidadPersonas ?? 0);
+    return Number.isSafeInteger(personas) && personas > 0 ? precio * personas : 0;
   });
 
   constructor() {
@@ -156,67 +130,11 @@ export class Detalle {
   }
 
   seleccionarSalida(salida: SalidaProgramadaResponse) {
-    if (!salida.permiteReservar || this.enviandoReserva()) return;
+    if (!salida.permiteReservar) return;
     this.salidaSeleccionadaId.set(salida.id);
-    this.errorReserva.set('');
-    this.conflictoConPago.set(false);
-  }
-
-  archivoCambiado(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const archivo = input.files?.[0] ?? null;
-    this.comprobante.set(archivo);
-    this.errorComprobante.set(validarArchivoImagen(archivo, 'el comprobante') ?? '');
   }
 
   reintentar() {
     this.recarga.next();
-  }
-
-  async enviarReserva() {
-    if (this.enviandoReserva()) return;
-    const paquete = this.estado().paquete;
-    const salida = this.salidaSeleccionada();
-    if (!paquete || !salida || !this.auth.esCliente()) return;
-
-    this.errorReserva.set('');
-    this.conflictoConPago.set(false);
-
-    const errorArchivo = validarArchivoImagen(this.comprobante(), 'el comprobante');
-    this.errorComprobante.set(errorArchivo ?? '');
-
-    if (this.form.invalid || errorArchivo) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const { cantidadPersonas, metodoPago } = this.form.getRawValue();
-    if (cantidadPersonas < 1 || cantidadPersonas > salida.cuposDisponibles) {
-      this.form.controls.cantidadPersonas.setErrors({ max: true });
-      return;
-    }
-
-    this.enviandoReserva.set(true);
-    try {
-      const reserva = await firstValueFrom(this.reservasRepo.crearReserva({
-        salidaId: salida.id,
-        cantidadPersonas,
-        precioUnitarioConsultado: paquete.precio,
-        metodoPago
-      }, this.comprobante()!));
-      await this.router.navigate(['/mis-reservas', reserva.id]);
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 409) {
-        const codigo = extraerCodigoError(error);
-        this.conflictoConPago.set(!codigo || CODIGOS_CONFLICTO_RESERVA.has(codigo));
-        this.errorReserva.set(mensajeErrorApi(error, 'El precio o la disponibilidad de esta salida cambió antes de confirmar.'));
-        // Refresca el detalle para mostrar el precio o cupos vigentes.
-        this.reintentar();
-      } else {
-        this.errorReserva.set(mensajeErrorApi(error, 'No pudimos registrar tu reserva. Revisa los datos e inténtalo de nuevo.'));
-      }
-    } finally {
-      this.enviandoReserva.set(false);
-    }
   }
 }
