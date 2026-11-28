@@ -9,7 +9,7 @@
 </section>
 <div class="page-container">
   <div class="hero-search"><vp-buscador /></div>
-  <div class="intro-benefits"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerarios para inspirarte</span><span><i class="bi bi-heart" aria-hidden="true"></i> Viajes a tu manera</span><span><i class="bi bi-compass" aria-hidden="true"></i> Un país, mil formas de vivirlo</span><span class="preview-label"><span></span> Exploración de prueba</span></div>
+  <div class="intro-benefits"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerarios completos</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Salidas con cupos reales</span><span><i class="bi bi-compass" aria-hidden="true"></i> Un país, mil formas de vivirlo</span><span class="preview-label"><span></span> Paquetes vigentes</span></div>
 </div>
 
 <section class="page-container section-space" aria-labelledby="destinos-title">
@@ -29,12 +29,23 @@
 
 <section class="experiences-section" aria-labelledby="experiencias-title"><div class="page-container">
   <div class="section-heading"><div><span class="eyebrow">MENOS RUTINA, MÁS RECUERDOS</span><h2 id="experiencias-title">Tu próximo «tenías que estar ahí».</h2><p>Escapadas y grandes viajes para volver con algo que contar.</p></div><a class="text-link" routerLink="/paquetes">Ver experiencias <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
-  <div class="experience-toolbar"><div class="category-tabs" aria-label="Filtrar experiencias por categoría">@for (item of categorias; track item) { <button type="button" [class.selected]="categoria() === item" [attr.aria-pressed]="categoria() === item" (click)="categoria.set(item)">{{ item || 'Todas las experiencias' }}</button> }</div><span class="sample-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Precios y paquetes de prueba</span></div>
-  <div class="row g-4" aria-live="polite">@if (!paquetes()) { <div class="col-12 loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando nuevas historias…</div> } @else { @for (paquete of destacados(); track paquete.id) { <div class="col-md-6 col-xl-4"><vp-paquete-card [paquete]="paquete" /></div> } }</div>
+  <div class="row g-4" aria-live="polite">
+    @if (estadoPaquetes().cargando) {
+      <div class="col-12 loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando nuevas historias…</div>
+    } @else if (estadoPaquetes().error) {
+      <div class="col-12 empty-state" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><h3>No pudimos cargar las experiencias.</h3><p>{{ estadoPaquetes().error }}</p><button class="btn btn-outline-brand" type="button" (click)="reintentarPaquetes()">Volver a intentar</button></div>
+    } @else if (!estadoPaquetes().paquetes.length) {
+      <div class="col-12 empty-state"><i class="bi bi-suitcase-lg" aria-hidden="true"></i><h3>Pronto habrá nuevos paquetes disponibles.</h3><p>Explora nuestros destinos mientras preparamos nuevas salidas.</p></div>
+    } @else {
+      @for (paquete of estadoPaquetes().paquetes; track paquete.id) {
+        <div class="col-md-6 col-xl-4"><vp-paquete-card [paquete]="paquete" /></div>
+      }
+    }
+  </div>
 </div></section>
 
 <section class="page-container section-space" id="como-funciona" aria-labelledby="como-title">
-  <div class="how-layout"><div class="how-intro"><span class="eyebrow">EL VIAJE EMPIEZA AQUÍ</span><h2 id="como-title">Menos vueltas.<br>Más mundo.</h2><p>Tu próxima experiencia, paso a paso.<br>Así de sencillo se siente empezar.</p><a class="text-link" routerLink="/paquetes">Vamos a explorar <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div><div class="how-steps"><article><span class="step-number">01</span><div><h3>Encuentra tu lugar</h3><p>Explora destinos y elige una experiencia que conecte contigo.</p></div><i class="bi bi-compass" aria-hidden="true"></i></article><article><span class="step-number">02</span><div><h3>Dale forma a tu viaje</h3><p>Revisa el itinerario y consulta las salidas y los precios de prueba.</p></div><i class="bi bi-calendar2-check" aria-hidden="true"></i></article><article><span class="step-number">03</span><div><h3>Imagina lo que viene</h3><p>Guarda tus favoritos. La reserva y el pago simulados llegarán en la siguiente etapa.</p></div><i class="bi bi-suitcase2" aria-hidden="true"></i></article></div></div>
+  <div class="how-layout"><div class="how-intro"><span class="eyebrow">EL VIAJE EMPIEZA AQUÍ</span><h2 id="como-title">Menos vueltas.<br>Más mundo.</h2><p>Tu próxima experiencia, paso a paso.<br>Así de sencillo se siente empezar.</p><a class="text-link" routerLink="/paquetes">Vamos a explorar <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div><div class="how-steps"><article><span class="step-number">01</span><div><h3>Encuentra tu lugar</h3><p>Explora destinos y elige una experiencia que conecte contigo.</p></div><i class="bi bi-compass" aria-hidden="true"></i></article><article><span class="step-number">02</span><div><h3>Elige tu salida</h3><p>Revisa el itinerario, servicios incluidos y cupos disponibles en tiempo real.</p></div><i class="bi bi-calendar2-check" aria-hidden="true"></i></article><article><span class="step-number">03</span><div><h3>Reserva y envía tu comprobante</h3><p>Realiza el abono por Yape, Plin o transferencia y adjunta tu comprobante desde tu cuenta.</p></div><i class="bi bi-suitcase2" aria-hidden="true"></i></article></div></div>
 </section>
 
 <section class="page-container inspiration-wrap"><div class="inspiration"><div><span class="eyebrow">A VECES SOLO HACE FALTA EMPEZAR</span><h2>Tu próxima historia<br>no está en una pantalla.</h2><p>Está en ese lugar que todavía no conoces.</p><a class="btn btn-primary" routerLink="/paquetes">Quiero descubrir Perú <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div><div class="inspiration-art" aria-hidden="true"><i class="bi bi-compass"></i><span>PERÚ<br><small>UN VIAJE, MIL HISTORIAS</small></span></div></div></section>

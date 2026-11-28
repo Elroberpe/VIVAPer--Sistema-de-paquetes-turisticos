@@ -1,15 +1,215 @@
 <section class="page-container detail-page">
   <nav class="breadcrumb-nav" aria-label="Ruta de navegación"><a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a routerLink="/paquetes" [queryParams]="contexto()">Experiencias</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span aria-current="page">Detalle</span></nav>
-  @if (estado().cargando) { <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando tu experiencia…</div> }
-  @else if (estado().error) { <div class="empty-state" role="alert"><i class="bi bi-wifi-off" aria-hidden="true"></i><h1 class="page-heading">No pudimos cargar esta experiencia.</h1><p>Vuelve al catálogo para intentarlo de nuevo.</p><a class="btn btn-primary" routerLink="/paquetes">Volver a experiencias</a></div> }
-  @else if (estado().paquete; as paquete) {
-    <div class="detail-heading"><div><span class="eyebrow">{{ paquete.categoria }} · {{ paquete.destino }}, PERÚ</span><h1 class="page-heading">{{ paquete.titulo }}</h1><div class="detail-meta"><span><i class="bi bi-clock" aria-hidden="true"></i> {{ paquete.dias }} {{ paquete.dias === 1 ? 'día' : 'días' }}</span><span><i class="bi bi-person-check" aria-hidden="true"></i> Guía local</span><span><i class="bi bi-info-circle" aria-hidden="true"></i> Experiencia de prueba</span></div></div><button class="btn btn-outline-brand" type="button" [attr.aria-pressed]="favoritos.ids().includes(paquete.id)" (click)="favoritos.alternar(paquete.id)"><i class="bi" [class.bi-heart]="!favoritos.ids().includes(paquete.id)" [class.bi-heart-fill]="favoritos.ids().includes(paquete.id)" aria-hidden="true"></i>{{ favoritos.ids().includes(paquete.id) ? 'Guardado' : 'Guardar' }}</button></div>
-    <img class="detail-image" [src]="paquete.imagen" [alt]="'Paisaje de ' + paquete.destino" width="1600" height="800">
-    <div class="detail-layout"><div class="detail-description"><section><span class="eyebrow">SAL DE LO DE SIEMPRE</span><h2>Una experiencia para recordar.</h2><p>{{ paquete.descripcion }}</p></section><section><h2>Así se vive este viaje.</h2><ol class="itinerary">@for (dia of paquete.itinerario; track $index) { <li><span>{{ $index + 1 }}</span><div><h3>{{ dia.titulo }}</h3><p>{{ dia.descripcion }}</p></div></li> }</ol></section><section><h2>Tu experiencia incluye</h2><ul class="included-list">@for (incluido of paquete.incluidos; track incluido) { <li><i class="bi bi-check-circle" aria-hidden="true"></i>{{ incluido }}</li> }</ul></section><section><h2>Antes de hacer las maletas</h2><p>El transporte hasta el destino, los consumos personales y las actividades no descritas no se incluyen en este ejemplo. El punto de encuentro y los requisitos del operador se definirán al conectar los servicios reales.</p><div class="demo-notice"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Itinerario, tarifas y cupos ilustrativos. Esta versión todavía no genera reservas ni realiza cobros.</span></div></section></div>
-      <aside class="booking-panel"><span class="eyebrow">TU PRÓXIMA ESCAPADA</span><div class="detail-price"><small>Desde</small><strong>{{ paquete.precioDesdeCentimos / 100 | currency:'PEN':'symbol':'1.0-0' }}</strong><span>/ persona</span></div><form [formGroup]="form" (ngSubmit)="revisar()"><label class="form-label" for="salida">Elige tu salida de prueba</label><select class="form-select" id="salida" formControlName="salidaId" [attr.aria-invalid]="form.controls.salidaId.touched && form.controls.salidaId.invalid" aria-describedby="error-salida"><option value="">Seleccionar una fecha</option>@for (salida of paquete.salidas; track salida.id) { <option [value]="salida.id" [disabled]="salida.cupos === 0">{{ salida.fecha + 'T12:00:00Z' | date:'d MMM y':'UTC' }} · {{ salida.cupos === 0 ? 'Agotado' : salida.cupos + ' cupos' }}</option> }</select>@if (form.controls.salidaId.touched && form.controls.salidaId.invalid) { <p id="error-salida" class="field-error">Selecciona una salida disponible.</p> }
-      <label class="form-label traveler-label" for="viajeros">¿Cuántos viajan?</label><select class="form-select" id="viajeros" formControlName="viajeros">@for (n of [1,2,3,4,5,6,7,8]; track n) { <option [ngValue]="n">{{ n }} {{ n === 1 ? 'viajero' : 'viajeros' }}</option> }</select>
-      @if (salida()) { <div class="quote" aria-live="polite"><div><span>{{ salida()!.precioCentimos / 100 | currency:'PEN':'symbol':'1.0-0' }} × {{ form.controls.viajeros.value }} viajero(s)</span><strong>{{ total() / 100 | currency:'PEN':'symbol':'1.0-0' }}</strong></div><div class="quote-total"><span>Total de prueba</span><strong>{{ total() / 100 | currency:'PEN':'symbol':'1.0-0' }}</strong></div></div>@if (!cuposSuficientes()) { <p class="field-error" role="alert">No hay suficientes cupos para esta cantidad. Elige otra salida.</p> } }
-      <button class="btn btn-primary booking-button" type="submit" [disabled]="!!salida() && !cuposSuficientes()">Ver resumen del viaje <i class="bi bi-arrow-right" aria-hidden="true"></i></button><p class="booking-disclaimer"><i class="bi bi-shield-check" aria-hidden="true"></i> Solo consulta · No se realizan cobros</p></form></aside>
+
+  @if (estado().cargando) {
+    <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando tu experiencia…</div>
+  } @else if (estado().error) {
+    <div class="empty-state" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <h1 class="page-heading">No pudimos cargar esta experiencia.</h1>
+      <p>{{ estado().error }}</p>
+      <div class="d-flex gap-2 justify-content-center flex-wrap">
+        <button class="btn btn-primary" type="button" (click)="reintentar()">Reintentar</button>
+        <a class="btn btn-outline-brand" routerLink="/paquetes">Volver a experiencias</a>
+      </div>
     </div>
-  } @else { <div class="empty-state"><i class="bi bi-signpost-split" aria-hidden="true"></i><h1 class="page-heading">Esta experiencia no está disponible.</h1><p>Explora el catálogo para encontrar tu siguiente aventura.</p><a class="btn btn-primary" routerLink="/paquetes">Ver experiencias</a></div> }
+  } @else if (estado().noDisponible || !estado().paquete) {
+    <div class="empty-state">
+      <i class="bi bi-signpost-split" aria-hidden="true"></i>
+      <h1 class="page-heading">Esta experiencia no está disponible.</h1>
+      <p>Puede haber sido retirada del catálogo o no existir. Explora otras opciones vigentes.</p>
+      <a class="btn btn-primary" routerLink="/paquetes">Ver experiencias</a>
+    </div>
+  } @else {
+    @let paquete = estado().paquete!;
+    <div class="detail-heading">
+      <div>
+        <span class="eyebrow">{{ paquete.destino }}, PERÚ</span>
+        <h1 class="page-heading">{{ paquete.nombre }}</h1>
+        @if (paquete.subtitulo) {
+          <p class="detail-subtitle">{{ paquete.subtitulo }}</p>
+        }
+        <div class="detail-meta">
+          <span><i class="bi bi-clock" aria-hidden="true"></i> {{ paquete.duracionDias }} {{ paquete.duracionDias === 1 ? 'día' : 'días' }} · {{ paquete.duracionNoches }} {{ paquete.duracionNoches === 1 ? 'noche' : 'noches' }}</span>
+          <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ paquete.destino }}</span>
+          <span><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{ paquete.salidas.length }} {{ paquete.salidas.length === 1 ? 'salida programada' : 'salidas programadas' }}</span>
+        </div>
+      </div>
+      <button class="btn btn-outline-brand" type="button" [attr.aria-pressed]="favoritos.ids().includes('' + paquete.id)" (click)="favoritos.alternar('' + paquete.id)">
+        <i class="bi" [class.bi-heart]="!favoritos.ids().includes('' + paquete.id)" [class.bi-heart-fill]="favoritos.ids().includes('' + paquete.id)" aria-hidden="true"></i>
+        {{ favoritos.ids().includes('' + paquete.id) ? 'Guardado' : 'Guardar' }}
+      </button>
+    </div>
+
+    @if (paquete.imagenPrincipal && !imagenFallida()) {
+      <img class="detail-image" [src]="paquete.imagenPrincipal" [alt]="paquete.nombre" width="1600" height="800" (error)="imagenFallida.set(true)">
+    } @else {
+      <div class="detail-image-fallback" role="img" [attr.aria-label]="'Sin imagen de ' + paquete.nombre">
+        <i class="bi bi-image" aria-hidden="true"></i>
+        <span>{{ paquete.destino }}</span>
+      </div>
+    }
+
+    <div class="detail-layout">
+      <div class="detail-description">
+        <section>
+          <span class="eyebrow">SOBRE LA EXPERIENCIA</span>
+          <h2>Una experiencia para recordar.</h2>
+          <p class="detail-copy">{{ paquete.descripcion }}</p>
+        </section>
+
+        <section>
+          <h2>Itinerario día a día</h2>
+          <ol class="itinerary">
+            @for (dia of paquete.itinerario; track dia.numeroDia) {
+              <li>
+                <span>{{ dia.numeroDia }}</span>
+                <div>
+                  <h3>Día {{ dia.numeroDia }}</h3>
+                  <p>{{ dia.descripcion }}</p>
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+
+        <section>
+          <h2>Servicios incluidos</h2>
+          <ul class="included-list">
+            @for (servicio of paquete.servicios; track servicio.id) {
+              <li><i class="bi bi-check-circle" aria-hidden="true"></i>{{ servicio.nombre }}</li>
+            }
+          </ul>
+        </section>
+
+        <section>
+          <h2>Salidas programadas</h2>
+          @if (!paquete.salidas.length) {
+            <div class="empty-salidas"><i class="bi bi-calendar-x" aria-hidden="true"></i> Por ahora no hay salidas futuras disponibles para este paquete.</div>
+          } @else {
+            <div class="salidas-list">
+              @for (salida of paquete.salidas; track salida.id) {
+                <button
+                  type="button"
+                  class="salida-item"
+                  [class.is-selected]="salidaSeleccionadaId() === salida.id"
+                  [class.is-disabled]="!salida.permiteReservar"
+                  [disabled]="!salida.permiteReservar"
+                  (click)="seleccionarSalida(salida)">
+                  <div class="salida-dates">
+                    <strong>{{ salida.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} — {{ salida.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</strong>
+                    <small>{{ salida.cuposDisponibles }} / {{ salida.cuposTotales }} cupos disponibles</small>
+                  </div>
+                  <span class="salida-badge" [class]="claseBadgeSalida(salida)">{{ etiquetaSalida(salida) }}</span>
+                </button>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="booking-panel" aria-labelledby="reserva-titulo">
+        <span class="eyebrow">RESERVA TU VIAJE</span>
+        <div class="detail-price">
+          <small>Precio por persona</small>
+          <strong>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }}</strong>
+          <span>/ persona</span>
+        </div>
+
+        @if (!salidaSeleccionada()) {
+          <div class="booking-notice">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <p id="reserva-titulo">Selecciona una salida con estado <strong>Disponible</strong> para iniciar tu reserva.</p>
+          </div>
+        } @else if (!auth.sesion()) {
+          <div class="booking-notice" id="reserva-titulo">
+            <i class="bi bi-person-lock" aria-hidden="true"></i>
+            <div>
+              <p>Inicia sesión con tu cuenta de viajero para reservar la salida del <strong>{{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</strong>.</p>
+              <div class="d-grid gap-2 mt-3">
+                <a class="btn btn-primary" [routerLink]="['/iniciar-sesion']" [queryParams]="{ returnUrl: '/paquetes/' + paquete.id }">Iniciar sesión para reservar</a>
+                <a class="btn btn-outline-brand" routerLink="/registrarse">Crear cuenta</a>
+              </div>
+            </div>
+          </div>
+        } @else if (!auth.esCliente()) {
+          <div class="booking-notice" role="status" id="reserva-titulo">
+            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+            <p>Las reservas en línea solo están habilitadas para cuentas con rol <strong>Cliente</strong>.</p>
+          </div>
+        } @else {
+          <h2 id="reserva-titulo" class="booking-form-title">Reservar salida del {{ salidaSeleccionada()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</h2>
+
+          <div class="payment-warning" role="note">
+            <i class="bi bi-wallet2" aria-hidden="true"></i>
+            <div>
+              <strong>Pago fuera del sistema</strong>
+              <p>Realiza el abono por Yape, Plin o Transferencia antes de enviar este formulario y adjunta tu comprobante. El precio y los cupos pueden cambiar hasta confirmar el envío.</p>
+            </div>
+          </div>
+
+          <form [formGroup]="form" (ngSubmit)="enviarReserva()" novalidate>
+            <div class="mb-3">
+              <label class="form-label" for="reserva-personas">Cantidad de personas</label>
+              <select class="form-select" id="reserva-personas" formControlName="cantidadPersonas">
+                @for (n of opcionesPersonas(); track n) {
+                  <option [ngValue]="n">{{ n }} {{ n === 1 ? 'persona' : 'personas' }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="quote" aria-live="polite">
+              <div>
+                <span>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }} × {{ form.controls.cantidadPersonas.value }}</span>
+                <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
+              </div>
+              <div class="quote-total">
+                <span>Total a abonar</span>
+                <strong>{{ totalCalculado() | currency:'PEN':'symbol':'1.2-2' }}</strong>
+              </div>
+            </div>
+
+            <div class="mb-3 mt-3">
+              <label class="form-label" for="reserva-metodo">Método de pago utilizado</label>
+              <select class="form-select" id="reserva-metodo" formControlName="metodoPago">
+                @for (metodo of metodosPago; track metodo.valor) {
+                  <option [value]="metodo.valor">{{ metodo.etiqueta }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="reserva-comprobante">Comprobante de pago (JPG, PNG o WEBP, máx. 5 MiB)</label>
+              <input class="form-control" id="reserva-comprobante" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)">
+              @if (comprobante()) {
+                <small class="file-selected"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> {{ comprobante()!.name }}</small>
+              }
+              @if (errorComprobante()) {
+                <p class="field-error" role="alert">{{ errorComprobante() }}</p>
+              }
+            </div>
+
+            @if (errorReserva()) {
+              <div class="conflict-alert" role="alert">
+                <p><strong>No se pudo completar la reserva:</strong> {{ errorReserva() }}</p>
+                @if (conflictoConPago()) {
+                  <p class="mb-1">Si ya realizaste el pago fuera del sistema, <strong>no vuelvas a pagar</strong>. Comunícate con nuestro canal oficial:</p>
+                  <ul class="agency-contact">
+                    <li><strong>{{ canalAgencia.nombre }}</strong></li>
+                    <li>Teléfono / WhatsApp: <a [href]="canalAgencia.whatsapp" target="_blank" rel="noopener">{{ canalAgencia.telefono }}</a></li>
+                    <li>Correo: <a [href]="'mailto:' + canalAgencia.email">{{ canalAgencia.email }}</a></li>
+                  </ul>
+                }
+              </div>
+            }
+
+            <button class="btn btn-primary booking-button" type="submit" [disabled]="enviandoReserva()">
+              @if (enviandoReserva()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Enviando reserva… }
+              @else { Confirmar y enviar comprobante <i class="bi bi-arrow-right" aria-hidden="true"></i> }
+            </button>
+          </form>
+        }
+      </aside>
+    </div>
+  }
 </section>

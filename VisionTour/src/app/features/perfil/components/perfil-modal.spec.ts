@@ -13,6 +13,7 @@ import { SesionAdmin } from '../../auth/models/sesion';
 import { PerfilUsuario } from '../models/perfil';
 import { PerfilModal } from './perfil-modal';
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
+import { PaquetesRepository } from '../../paquetes/data-access/paquetes.repository';
 
 const usuario: PerfilUsuario = { id: 25, nombre: 'Ana', apellido: 'Prueba', usuario: 'ana.prueba', celular: '+51999888777', email: 'ana@example.test', rol: 'ADMIN' };
 
@@ -28,7 +29,11 @@ describe('Modal de perfil compartido entre administración y clientes', () => {
     cerrarSesion.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({ providers: [
       ...appConfig.providers, provideHttpClientTesting(),
-      { provide: DestinosRepository, useValue: { listarPublicos: () => of([]) } },
+      { provide: DestinosRepository, useValue: { listarPublicos: () => of([]), listar: () => of([]) } },
+      { provide: PaquetesRepository, useValue: {
+        listarAdmin: () => of({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+        listarPublicos: () => of({ content: [], page: 0, size: 3, totalElements: 0, totalPages: 0 })
+      } },
       { provide: AuthRepository, useValue: {
         iniciarSesion: () => of({ usuarioId: '25', nombre: 'Ana Prueba', correo: usuario.email, rol: 'Administrador', expiraEn: Date.now() + 900000 } satisfies SesionAdmin),
         obtenerAccessToken: () => 'jwt-de-prueba',
@@ -84,9 +89,9 @@ describe('Modal de perfil compartido entre administración y clientes', () => {
     expect(contenido.querySelector<HTMLInputElement>('#perfil-email')?.value).toBe(usuario.email);
     expect(contenido.querySelector<HTMLInputElement>('#perfil-email')?.readOnly).toBe(true);
     expect(Array.from(contenido.querySelectorAll('#perfil-form .form-label')).map(label => label.textContent)).toEqual(['Nombres', 'Apellidos', 'Usuario', 'Teléfono', 'Correo']);
-    expect(contenido.querySelectorAll('nav[aria-label="Secciones del panel"] a')).toHaveLength(5);
+    expect(contenido.querySelectorAll('nav[aria-label="Secciones del panel"] a')).toHaveLength(6);
     expect(contenido.querySelector('input[formControlName="email"]')).toBeNull();
-    expect(contenido.querySelector('select')).toBeNull();
+    expect(contenido.querySelector('#perfil-form select')).toBeNull();
     expect(pagina.form.getRawValue()).toEqual({ nombre: 'Ana', apellido: 'Prueba', usuario: usuario.usuario, celular: usuario.celular });
   });
 
@@ -193,9 +198,9 @@ describe('Modal de perfil compartido entre administración y clientes', () => {
 
   it('permite al operador abrir su perfil desde la cabecera', async () => {
     TestBed.inject(AuthRepository).iniciarSesion = () => of({ usuarioId: '25', nombre: 'Ana Prueba', correo: usuario.email, rol: 'Operador', expiraEn: Date.now() + 900000 });
-    await abrir({ ...usuario, rol: 'EMPLEADO' });
+    await abrir({ ...usuario, rol: 'EMPLEADO' }, '/admin/acceso-denegado');
     expect(harness.routeNativeElement!.querySelector('.account-role')?.textContent).toContain('Operador');
-    expect(TestBed.inject(Router).url).toBe('/admin/paquetes');
+    expect(TestBed.inject(Router).url).toBe('/admin/acceso-denegado');
   });
 
   async function abrirPassword() {

@@ -35,6 +35,7 @@ export class AdminMockRepository extends AdminRepository {
         case 'destinos': return c.destinos.map(d => ({ ...d, cantidad: String(c.paquetes.filter(p => p.destinoId === d.id && p.estado !== 'Archivado').length) }));
         case 'servicios': return o.servicios.map(s => ({ ...s, region: o.proveedores.find(p => p.id === s.proveedorId)?.nombre ?? 'Proveedor no disponible' }));
         case 'proveedores': return o.proveedores.map(p => ({ ...p, cantidad: String(o.servicios.filter(s => s.proveedorId === p.id).length) }));
+        default: return [];
       }
     }), delay(150));
   }
@@ -43,6 +44,7 @@ export class AdminMockRepository extends AdminRepository {
   }
   override guardar(seccion: SeccionAdmin, registro: RegistroAdmin) {
     return defer(() => {
+      if (seccion === 'reservas') throw new Error('Las reservas se gestionan mediante su API dedicada.');
       const sesion = this.auth.sesion();
       if (!sesion || sesion.expiraEn <= Date.now() || !this.auth.esAdministrador()) throw new Error('Tu sesión no permite realizar esta acción. Vuelve a ingresar con un administrador.');
       const r = { ...registro, nombre: registro.nombre.trim(), descripcion: registro.descripcion.trim() };

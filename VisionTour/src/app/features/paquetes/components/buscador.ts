@@ -2,23 +2,44 @@ import { Component, effect, inject, input } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { PaquetesRepository } from '../data-access/paquetes.repository';
-import { FiltrosPaquetes } from '../models/paquete';
+import { catchError, of } from 'rxjs';
+import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
+import { PaquetePublicoFiltroRequest } from '../models/paquete-api';
 
+// Buscador conectado a los destinos públicos reales y a los filtros del catálogo Sprint 2.
 @Component({ selector: 'vp-buscador', imports: [ReactiveFormsModule], templateUrl: './buscador.html', styleUrl: './buscador.css' })
 export class Buscador {
-  readonly filtros = input<FiltrosPaquetes>({});
+  readonly filtros = input<PaquetePublicoFiltroRequest>({});
   private readonly router = inject(Router);
-  readonly destinos = toSignal(inject(PaquetesRepository).listarDestinos(), { initialValue: [] });
-  readonly form = inject(FormBuilder).nonNullable.group({ destino: '', fecha: '', viajeros: [1, [Validators.required, Validators.min(1), Validators.max(8)]] });
-  readonly hoy = this.fechaLocal();
+  readonly destinos = toSignal(inject(DestinosRepository).listarPublicos().pipe(catchError(() => of([]))), { initialValue: [] });
+  readonly form = inject(FormBuilder).nonNullable.group({
+    buscar: ['', [Validators.maxLength(150)]],
+    destinoId: [''],
+    precioMax: ['', [Validators.min(0)]]
+  });
+
   constructor() {
-    effect(() => { const f = this.filtros(); this.form.patchValue({ destino: f.destino ?? '', fecha: f.fecha ?? '', viajeros: f.viajeros ?? 1 }); });
+    effect(() => {
+      const f = this.filtros();
+      this.form.patchValue({
+        buscar: f.buscar ?? '',
+        destinoId: f.destinoId !== undefined ? String(f.destinoId) : '',
+        precioMax: f.precioMax !== undefined ? String(f.precioMax) : ''
+      }, { emitEvent: false });
+    });
   }
+
   buscar() {
-    if (this.form.invalid || (this.form.controls.fecha.value && this.form.controls.fecha.value < this.hoy)) { this.form.markAllAsTouched(); return; }
+    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const valores = this.form.getRawValue();
-    void this.router.navigate(['/paquetes'], { queryParams: { destino: valores.destino || null, fecha: valores.fecha || null, viajeros: valores.viajeros } });
+    const destino = Number(valores.destinoId);
+    const max = Number(valores.precioMax);
+    void this.router.navigate(['/paquetes'], {
+      queryParams: {
+        buscar: valores.buscar.trim() || null,
+        destinoId: valores.destinoId && Number.isSafeInteger(destino) && destino > 0 ? destino : null,
+        precioMax: valores.precioMax && Number.isFinite(max) && max >= 0 ? max : null
+      }
+    });
   }
-  private fechaLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 }
