@@ -34,11 +34,11 @@ export class Detalle {
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
 
   readonly imagenFallida = signal(false);
-  readonly seccion = signal<'itinerario' | 'servicios' | 'salidas'>('itinerario');
+  readonly seccion = signal<'itinerario' | 'servicios' | 'salidas'>('salidas');
   readonly secciones = [
+    { id: 'salidas', titulo: 'Salidas disponibles', icono: 'bi-calendar2-check' },
     { id: 'itinerario', titulo: 'Itinerario', icono: 'bi-calendar2-week' },
-    { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' },
-    { id: 'salidas', titulo: 'Salidas disponibles', icono: 'bi-calendar2-check' }
+    { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' }
   ] as const;
   readonly salidaSeleccionadaId = signal<number | null>(null);
 

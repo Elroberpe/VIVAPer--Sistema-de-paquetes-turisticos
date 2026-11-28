@@ -134,7 +134,8 @@ describe('Módulo público de Paquetes y Reserva', () => {
     const tabServicios = contenido.querySelector<HTMLButtonElement>('#detalle-tab-servicios')!;
     const tabSalidas = contenido.querySelector<HTMLButtonElement>('#detalle-tab-salidas')!;
     const salida = vista.salidaSeleccionadaId();
-    expect(itinerario.hidden).toBe(false); expect(servicios.hidden).toBe(true); expect(salidas.hidden).toBe(true);
+    expect(itinerario.hidden).toBe(true); expect(servicios.hidden).toBe(true); expect(salidas.hidden).toBe(false);
+    expect(contenido.querySelector('.detail-tabs button')).toBe(tabSalidas);
     expect(itinerario.textContent).toContain('Traslado al valle');
     tabServicios.click(); await renderizar();
     expect(itinerario.hidden).toBe(true); expect(servicios.hidden).toBe(false);
@@ -143,9 +144,9 @@ describe('Módulo público de Paquetes y Reserva', () => {
     tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await renderizar(); expect(itinerario.hidden).toBe(false); expect(document.activeElement).toBe(tabItinerario);
     tabItinerario.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
-    await renderizar(); expect(salidas.hidden).toBe(false); expect(servicios.hidden).toBe(true); expect(document.activeElement).toBe(tabSalidas);
-    tabSalidas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
-    await renderizar(); expect(itinerario.hidden).toBe(false);
+    await renderizar(); expect(servicios.hidden).toBe(false); expect(salidas.hidden).toBe(true); expect(document.activeElement).toBe(tabServicios);
+    tabServicios.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    await renderizar(); expect(salidas.hidden).toBe(false); expect(document.activeElement).toBe(tabSalidas);
     expect(vista.salidaSeleccionadaId()).toBe(salida);
     expect(contenido.querySelectorAll('.salida-item')).toHaveLength(3);
     http.expectNone('/api/public/paquetes/10');
