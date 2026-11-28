@@ -100,7 +100,7 @@
               </div>
             </div>
 
-            <button class="btn btn-primary booking-button" type="button" [disabled]="form.invalid">Reservar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+            <button class="btn btn-primary booking-button" type="button" [disabled]="form.invalid" (click)="continuarReserva()">Reservar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
           </div>
         }
       </aside>

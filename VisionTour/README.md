@@ -33,7 +33,11 @@ El resultado de producción queda en `dist/vivaperu/browser`. El hosting de una 
 
 Las fechas de ejemplo se generan a 21, 28 y 42 días de la fecha de apertura de la aplicación. La segunda salida aparece agotada para comprobar ese estado. Los paquetes tienen ocho cupos en las otras dos salidas. El filtro de fecha es exacto; dejarlo vacío permite explorar todas las salidas disponibles.
 
-En el detalle de paquetes, la tarjeta Reserva tu viaje muestra precio, salida seleccionada, cantidad de personas y total. La cantidad es un número entero entre uno y los cupos disponibles. Reservar ahora queda preparado para la futura página completa de reserva: por ahora no navega ni crea reservas desde esta tarjeta. El método de pago y el comprobante se solicitarán en esa página. Los contratos y repositorios de Reservas y Pagos se conservan.
+En el detalle de paquetes, la tarjeta de reserva muestra precio, salida seleccionada, cantidad de personas y total. La cantidad es un número entero entre uno y los cupos disponibles. **Reservar ahora** abre `/paquetes/{id}/reservar?salidaId={salidaId}&personas={cantidad}`, protegida para clientes. La página vuelve a consultar el paquete y valida la salida y los cupos actuales; no acepta el precio ni el total desde la URL. En escritorio, los pasos de pago están a la izquierda y el resumen a la derecha; en móvil, el resumen aparece primero.
+
+El cliente elige Yape, Plin o transferencia y adjunta una imagen JPG, PNG o WEBP de hasta 5 MiB, con vista previa y opción de reemplazo. El envío reutiliza `ReservasRepository.crearReserva`: `POST /api/reservas` recibe las partes `datos` (JSON con salida, cantidad, precio consultado y método) y `comprobante` (archivo). No se crea una reserva al entrar a la página. Después de recibir el ID, se abre `/mis-reservas/{id}` para consultar el estado real. El comprobante se revisa manualmente; enviarlo no confirma el pago. Un conflicto o resultado incierto por conexión/servidor bloquea la repetición desde el formulario y orienta al cliente a revisar Mis reservas y contactar a la agencia si ya pagó.
+
+Los datos de cobro de `features/reservas/models/datos-pago.ts` son **ejemplos solicitados para esta entrega** y la pantalla los identifica así. Deben sustituirse por los datos verificados de la agencia antes de recibir pagos reales. No se añadieron endpoints ni cambios al esquema de base de datos.
 
 ## Destinos para visitantes
 

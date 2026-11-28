@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
@@ -26,6 +26,7 @@ const estadoInicial = {
 export class Detalle {
   private readonly route = inject(ActivatedRoute);
   private readonly repo = inject(PaquetesRepository);
+  private readonly router = inject(Router);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
   readonly auth = inject(AuthSessionService);
@@ -82,6 +83,11 @@ export class Detalle {
   });
 
   constructor() {
+    const salidaId = Number(this.route.snapshot.queryParamMap.get('salidaId'));
+    const personas = Number(this.route.snapshot.queryParamMap.get('personas'));
+    if (Number.isSafeInteger(salidaId) && salidaId > 0) this.salidaSeleccionadaId.set(salidaId);
+    if (Number.isSafeInteger(personas) && personas > 0) this.form.controls.cantidadPersonas.setValue(personas);
+
     effect(() => {
       const paquete = this.estado().paquete;
       this.imagenFallida.set(false);
@@ -131,6 +137,15 @@ export class Detalle {
   seleccionarSalida(salida: SalidaProgramadaResponse) {
     if (!salida.permiteReservar) return;
     this.salidaSeleccionadaId.set(salida.id);
+  }
+
+  continuarReserva() {
+    this.form.markAllAsTouched();
+    const paquete = this.estado().paquete;
+    const salida = this.salidaSeleccionada();
+    const personas = this.form.controls.cantidadPersonas.value;
+    if (!this.auth.esCliente() || !paquete || !salida || this.form.invalid || !Number.isSafeInteger(personas) || personas > salida.cuposDisponibles) return;
+    void this.router.navigate(['/paquetes', paquete.id, 'reservar'], { queryParams: { salidaId: salida.id, personas } });
   }
 
   reintentar() {

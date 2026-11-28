@@ -177,7 +177,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(panel.querySelector('.salida-item')).toBeNull();
   });
 
-  it('muestra cantidad numérica y total sin campos de pago, y deja Reservar ahora para la página futura', async () => {
+  it('muestra cantidad y total y lleva al pago con la salida y personas seleccionadas sin crear la reserva', async () => {
     sesionActual = { usuarioId: '7', nombre: 'Luis Viajero', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();
 
@@ -196,7 +196,10 @@ describe('Módulo público de Paquetes y Reserva', () => {
     const reservar = tarjeta.querySelector<HTMLButtonElement>('.booking-button')!;
     expect(reservar.textContent).toContain('Reservar ahora'); expect(reservar.disabled).toBe(false);
     reservar.click(); await renderizar();
-    expect(TestBed.inject(Router).url).toBe('/paquetes/10'); http.expectNone('/api/reservas');
+    expect(TestBed.inject(Router).url).toBe('/paquetes/10/reservar?salidaId=20&personas=2');
+    http.expectOne('/api/public/paquetes/10').flush(detallePublico);
+    await renderizar();
+    http.expectNone('/api/reservas');
   });
 
   it.each([0, -1, 1.5, 7, null])('rechaza una cantidad inválida (%s) y no permite continuar', async valor => {
@@ -229,5 +232,15 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(vista.form.controls.cantidadPersonas.value).toBe(2); expect(vista.totalCalculado()).toBe(800);
     expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#reserva-personas')!.max).toBe('2');
     http.expectNone('/api/reservas');
+  });
+
+  it('restaura la salida y cantidad al volver desde la página de pago', async () => {
+    harness = await RouterTestingHarness.create('/paquetes/10?salidaId=20&personas=3');
+    http.expectOne('/api/public/paquetes/10').flush(detallePublico);
+    await renderizar();
+    const vista = harness.routeDebugElement!.query(By.directive(Detalle)).componentInstance as Detalle;
+    expect(vista.salidaSeleccionadaId()).toBe(20);
+    expect(vista.form.controls.cantidadPersonas.value).toBe(3);
+    expect(vista.totalCalculado()).toBe(1200);
   });
 });

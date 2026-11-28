@@ -17,6 +17,7 @@ export const routes: Routes = [
   { path: '', loadComponent: () => import('./layout/public-layout/public-layout').then(m => m.PublicLayout), children: [
     { path: '', title: 'VivaPeru · El Perú se vive', loadComponent: () => import('./features/inicio/pages/inicio').then(m => m.Inicio) },
     { path: 'paquetes', title: 'Explora experiencias · VivaPeru', loadComponent: () => import('./features/paquetes/pages/catalogo').then(m => m.Catalogo) },
+    { path: 'paquetes/:id/reservar', canActivate: [clienteGuard], title: 'Completa tu reserva · VivaPeru', loadComponent: () => import('./features/reservas/pages/pago-reserva').then(m => m.PagoReserva) },
     { path: 'paquetes/:id', title: 'Tu próxima experiencia · VivaPeru', loadComponent: () => import('./features/paquetes/pages/detalle').then(m => m.Detalle) },
     { path: 'destinos', title: 'Destinos del Perú · VivaPeru', loadComponent: () => import('./features/destinos/pages/destinos').then(m => m.Destinos) },
     { path: 'destinos/:idDestino', title: 'Descubre el destino · VivaPeru', loadComponent: () => import('./features/destinos/pages/detalle-destino').then(m => m.DetalleDestino) },
