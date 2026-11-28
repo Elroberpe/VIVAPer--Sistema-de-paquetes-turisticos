@@ -1,0 +1,71 @@
+<section class="page-container my-bookings-page">
+  <nav class="breadcrumb-nav" aria-label="Ruta de navegación"><a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span aria-current="page">Mis reservas</span></nav>
+
+  <div class="bookings-heading">
+    <div>
+      <span class="eyebrow">TU HISTORIAL DE VIAJES</span>
+      <h1 class="page-heading">Mis reservas</h1>
+      <p class="page-description">Consulta el estado de tus reservas, la validación de tus comprobantes y realiza reenvíos si es necesario.</p>
+    </div>
+    <a class="btn btn-primary" routerLink="/paquetes">Explorar experiencias</a>
+  </div>
+
+  @if (fuente().cargando) {
+    <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando tus reservas…</div>
+  } @else if (fuente().error) {
+    <div class="empty-state" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <h2>No pudimos cargar tus reservas.</h2>
+      <p>{{ fuente().error }}</p>
+      <button class="btn btn-primary" type="button" (click)="reintentar()">Volver a intentar</button>
+    </div>
+  } @else if (!fuente().datos.content.length) {
+    <div class="empty-state">
+      <i class="bi bi-suitcase-lg" aria-hidden="true"></i>
+      <h2>Aún no tienes reservas registradas.</h2>
+      <p>Elige un paquete turístico, selecciona una salida disponible y adjunta tu comprobante para comenzar.</p>
+      <a class="btn btn-primary" routerLink="/paquetes">Ver paquetes disponibles</a>
+    </div>
+  } @else {
+    <div class="bookings-list">
+      @for (reserva of fuente().datos.content; track reserva.id) {
+        <article class="booking-card">
+          <div class="booking-main">
+            <div class="booking-top">
+              <span class="booking-id">Reserva #{{ reserva.id }}</span>
+              <span class="status-badge" [class]="claseReserva(reserva.estadoReserva)">{{ etiquetasReserva[reserva.estadoReserva] }}</span>
+              <span class="status-badge" [class]="clasePago(reserva.estadoPago)">Pago: {{ etiquetasPago[reserva.estadoPago] }}</span>
+              @if (reserva.requiereRevisionManual) {
+                <span class="status-badge badge-manual"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
+              }
+            </div>
+            <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
+            <div class="booking-meta">
+              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Salida: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+              <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+              <span><i class="bi bi-clock" aria-hidden="true"></i> Registrada: {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+          </div>
+          <div class="booking-aside">
+            <div class="booking-total">
+              <small>Total</small>
+              <strong>{{ reserva.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            </div>
+            <a class="btn btn-outline-brand" [routerLink]="['/mis-reservas', reserva.id]">Ver detalle <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (fuente().datos.totalPages > 1) {
+      <div class="bookings-pagination">
+        <span>Mostrando <strong>{{ inicio() }}–{{ fin() }}</strong> de <strong>{{ fuente().datos.totalElements }}</strong> reservas</span>
+        <nav class="pagination-controls" aria-label="Paginación de mis reservas">
+          <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="fuente().datos.page === 0" (click)="irPagina(fuente().datos.page - 1)">Anterior</button>
+          <span aria-current="page">{{ fuente().datos.page + 1 }} de {{ fuente().datos.totalPages }}</span>
+          <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="fuente().datos.page + 1 >= fuente().datos.totalPages" (click)="irPagina(fuente().datos.page + 1)">Siguiente</button>
+        </nav>
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,105 @@
+<dialog #modal class="record-dialog wizard-dialog" aria-labelledby="detalle-paquete-titulo" (cancel)="cerrar($event)">
+  <div class="dialog-header">
+    <div>
+      <span class="management-eyebrow">DETALLE DEL PAQUETE</span>
+      <h2 id="detalle-paquete-titulo">{{ paquete()?.nombre || 'Detalle de paquete' }}</h2>
+    </div>
+    <button class="dialog-close" type="button" aria-label="Cerrar detalle" (click)="cerrar()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+
+  <div class="dialog-body">
+    @if (cargando()) {
+      <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando detalle del paquete…</div>
+    } @else if (error()) {
+      <div class="empty-state" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><p>{{ error() }}</p><button class="btn btn-outline-brand" type="button" (click)="cargar()">Reintentar</button></div>
+    } @else if (paquete(); as p) {
+      <div class="detail-modal-top">
+        @if (imagenUrl()) {
+          <img class="detail-modal-image" [src]="imagenUrl()" [alt]="p.nombre">
+        }
+        <dl class="provider-details">
+          <div><dt>Destino</dt><dd>{{ p.destino }}</dd></div>
+          <div><dt>Estado</dt><dd><span class="state-tag" [class.is-active]="p.estado === 'PUBLICADO'" [class.is-draft]="p.estado === 'BORRADOR'"><span></span>{{ p.estado }}</span></dd></div>
+          <div><dt>Precio por persona</dt><dd>{{ p.precio | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
+          <div><dt>Duración</dt><dd>{{ p.duracionDias }} días / {{ p.duracionNoches }} noches</dd></div>
+          <div><dt>Fecha de creación</dt><dd>{{ p.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+          @if (p.subtitulo) { <div><dt>Subtítulo</dt><dd>{{ p.subtitulo }}</dd></div> }
+        </dl>
+      </div>
+
+      <section class="detail-section">
+        <h3>Descripción</h3>
+        <p class="secondary-cell mb-0">{{ p.descripcion }}</p>
+      </section>
+
+      <section class="detail-section">
+        <h3>Servicios y proveedores</h3>
+        <ul class="admin-list">
+          @for (s of p.servicios; track s.proveedorServicioId) {
+            <li><strong>{{ s.servicio }}</strong> — {{ s.proveedor }}</li>
+          }
+        </ul>
+      </section>
+
+      <section class="detail-section">
+        <h3>Itinerario</h3>
+        <ul class="admin-list">
+          @for (dia of p.itinerario; track dia.numeroDia) {
+            <li><strong>Día {{ dia.numeroDia }}:</strong> {{ dia.descripcion }}</li>
+          }
+        </ul>
+      </section>
+
+      <section class="detail-section">
+        <h3>Salidas registradas ({{ p.salidas.length }})</h3>
+        <div class="table-scroll">
+          <table class="management-table">
+            <thead><tr><th>Salida</th><th>Retorno</th><th>Cupos</th><th>Estado</th><th>Reservable</th></tr></thead>
+            <tbody>
+              @for (s of p.salidas; track s.id) {
+                <tr>
+                  <td>{{ s.fechaSalida }}</td>
+                  <td>{{ s.fechaRetorno }}</td>
+                  <td>{{ s.cuposDisponibles }} / {{ s.cuposTotales }}</td>
+                  <td>{{ s.estado }}</td>
+                  <td>{{ s.permiteReservar ? 'Sí' : 'No' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (p.estado === 'PUBLICADO') {
+        <section class="detail-section add-departure-box">
+          <h3>Agregar nueva salida</h3>
+          <form class="salida-editor-row" [formGroup]="salidaForm" (ngSubmit)="agregarSalida()">
+            <div>
+              <label class="form-label" for="add-sal-fecha">Fecha de salida</label>
+              <input class="form-control" id="add-sal-fecha" type="date" [min]="fechaMinima()" formControlName="fechaSalida">
+            </div>
+            <div>
+              <label class="form-label" for="add-sal-cupos">Cupos totales</label>
+              <input class="form-control" id="add-sal-cupos" type="number" min="1" step="1" formControlName="cuposTotales">
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit" [disabled]="agregandoSalida()">
+              @if (agregandoSalida()) { Agregando… } @else { Agregar salida }
+            </button>
+          </form>
+          @if (errorSalida()) { <p class="field-error mt-2" role="alert">{{ errorSalida() }}</p> }
+        </section>
+      }
+
+      @if (errorAccion()) { <div class="form-save-error" role="alert">{{ errorAccion() }}</div> }
+
+      <div class="dialog-footer">
+        @if (p.estado === 'PUBLICADO') {
+          <button class="btn btn-outline-danger" type="button" [disabled]="desactivando()" (click)="desactivar()">
+            @if (desactivando()) { Desactivando… } @else { Desactivar paquete }
+          </button>
+        }
+        <button class="btn btn-outline-brand" type="button" (click)="cerrar()">Cerrar</button>
+      </div>
+    }
+  </div>
+</dialog>

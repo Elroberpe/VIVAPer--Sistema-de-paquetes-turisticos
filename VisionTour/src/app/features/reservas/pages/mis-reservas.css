@@ -1,0 +1,25 @@
+.my-bookings-page { padding-block: 2rem 4rem; }
+.bookings-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem; }
+.bookings-list { display: grid; gap: 1rem; }
+.booking-card { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.35rem 1.5rem; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: white; box-shadow: var(--shadow-card); }
+.booking-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .65rem; }
+.booking-id { font-size: 11px; font-weight: 700; color: var(--color-text-muted); margin-right: .25rem; }
+.booking-card h2 { font-size: 18px; font-weight: 700; margin: 0 0 .5rem; }
+.booking-card h2 a { color: var(--color-brand); text-decoration: none; }
+.booking-card h2 a:hover { text-decoration: underline; }
+.booking-meta { display: flex; flex-wrap: wrap; gap: .75rem 1.4rem; font-size: 12px; color: #52667b; }
+.booking-meta i { margin-right: .3rem; }
+.booking-aside { display: flex; align-items: center; gap: 1.5rem; flex-shrink: 0; }
+.booking-total { text-align: right; }
+.booking-total small { display: block; font-size: 10px; color: var(--color-text-muted); }
+.booking-total strong { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status-badge { display: inline-flex; align-items: center; gap: .3rem; padding: .28rem .65rem; border-radius: var(--radius-full); font-size: 11px; font-weight: 700; }
+.badge-success { background: var(--color-positive-surface); color: var(--color-positive-text); }
+.badge-pending { background: #edf3fa; color: #365678; }
+.badge-warning { background: #fff6e7; color: #9f5b12; }
+.badge-danger { background: var(--color-error-surface); color: var(--color-on-error-surface); }
+.badge-neutral { background: var(--color-subtle); color: var(--color-text-muted); }
+.badge-manual { background: #fff1e8; color: #a6411c; }
+.bookings-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 1.75rem; font-size: 12px; color: var(--color-text-muted); }
+.pagination-controls { display: flex; align-items: center; gap: .75rem; }
+@media (width < 768px) { .booking-card { flex-direction: column; align-items: stretch; } .booking-aside { justify-content: space-between; } .booking-total { text-align: left; } }

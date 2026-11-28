@@ -261,6 +261,8 @@ describe('Gestión de Destinos con la API', () => {
     confirmar.mockResolvedValue(true);
     await harness.navigateByUrl('/admin/paquetes');
     expect(TestBed.inject(Router).url).toBe('/admin/paquetes');
+    http.match('/api/admin/destinos').forEach(r => r.flush([]));
+    http.match(r => r.url === '/api/paquetes').forEach(r => r.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }));
   });
 
   it('desactiva, bloquea envíos repetidos y corrige la última página filtrada', async () => {

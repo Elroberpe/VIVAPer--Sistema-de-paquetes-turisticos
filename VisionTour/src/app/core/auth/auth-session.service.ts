@@ -5,7 +5,7 @@ import { SesionAdmin } from '../../features/auth/models/sesion';
 
 export function destinoAdminSeguro(url: string | null, esAdmin = true): string {
   const inicio = esAdmin ? '/admin/usuarios' : '/admin/paquetes';
-  if (!url || !/^\/admin\/(usuarios|paquetes|destinos|servicios|proveedores)\/?$/.test(url.split(/[?#]/)[0]) || /[\\\u0000-\u001f]/.test(url)) return inicio;
+  if (!url || !/^\/admin\/(usuarios|paquetes|destinos|servicios|proveedores|reservas)\/?$/.test(url.split(/[?#]/)[0]) || /[\\\u0000-\u001f]/.test(url)) return inicio;
   if (!esAdmin && /^\/admin\/(usuarios|servicios|destinos)(?:[/?#]|$)/.test(url)) return inicio;
   return url;
 }
@@ -17,6 +17,8 @@ export class AuthSessionService {
   readonly sesion = this.actual.asReadonly();
   readonly esAdministrador = computed(() => this.sesion()?.rol === 'Administrador');
   readonly esPersonal = computed(() => this.sesion()?.rol === 'Administrador' || this.sesion()?.rol === 'Operador');
+  // Identifica si la sesión activa corresponde a un cliente viajero.
+  readonly esCliente = computed(() => this.sesion()?.rol === 'Cliente');
   private restauracion?: Promise<SesionAdmin | null>;
   async restaurar(): Promise<SesionAdmin | null> {
     if (this.sesion() && this.sesion()!.expiraEn > Date.now()) return this.sesion();

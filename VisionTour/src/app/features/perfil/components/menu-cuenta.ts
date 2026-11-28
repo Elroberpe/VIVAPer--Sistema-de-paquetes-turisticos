@@ -1,13 +1,17 @@
 import { Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'vp-menu-cuenta',
+  imports: [RouterLink],
   templateUrl: './menu-cuenta.html',
   styleUrl: './menu-cuenta.css',
   host: { '(document:click)': 'cerrarFuera($event)' }
 })
 export class MenuCuenta {
   readonly saliendo = input(false);
+  // Permite mostrar el acceso directo a Mis reservas cuando el usuario autenticado es CLIENTE.
+  readonly mostrarReservas = input(false);
   readonly perfil = output<void>();
   readonly salir = output<void>();
   readonly menu = viewChild.required<ElementRef<HTMLDetailsElement>>('menu');

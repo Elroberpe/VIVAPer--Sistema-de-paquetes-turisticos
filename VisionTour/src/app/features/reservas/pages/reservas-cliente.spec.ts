@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { appConfig } from '../../../app.config';
+import { AuthSessionService } from '../../../core/auth/auth-session.service';
+import { AuthRepository } from '../../auth/data-access/auth.repository';
+import { SesionAdmin } from '../../auth/models/sesion';
+import { ReservaDetalleResponse } from '../models/reserva';
+import { DetalleReserva } from './detalle-reserva';
+
+const detalleObservado: ReservaDetalleResponse = {
+  id: 51,
+  paqueteNombre: 'Machu Picchu Clásico',
+  fechaSalida: '2026-12-28',
+  cantidadPersonas: 2,
+  precioTotal: 800,
+  estadoReserva: 'OBSERVADA',
+  estadoPago: 'RECHAZADO',
+  fechaReserva: '2026-12-25T09:00:00',
+  requiereRevisionManual: false,
+  salidaId: 20,
+  precioUnitario: 400,
+  metodoPago: 'YAPE',
+  numeroVersion: 1,
+  fechaVencimientoCorreccion: '2026-12-26T10:00:00',
+  reenvioUtilizado: false,
+  motivoObservacion: 'Comprobante ilegible, vuelve a adjuntarlo.',
+  permiteReenvio: true,
+  resultadoCierre: null,
+  detalleAdministrativo: null
+};
+
+describe('Módulo Cliente — Mis Reservas', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let sesionActual: SesionAdmin | null = null;
+
+  beforeEach(() => {
+    sesionActual = null;
+    if (!URL.createObjectURL) Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:mock-url'), writable: true });
+    if (!URL.revokeObjectURL) Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), writable: true });
+
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        provideHttpClientTesting(),
+        {
+          provide: AuthRepository,
+          useValue: {
+            obtenerSesion: () => of(sesionActual),
+            obtenerAccessToken: () => (sesionActual ? 'jwt-cliente' : null)
+          }
+        }
+      ]
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    http.verify();
+  });
+
+  async function renderizar() {
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('protege /mis-reservas con clienteGuard cuando no hay sesión CLIENTE', async () => {
+    harness = await RouterTestingHarness.create('/mis-reservas');
+    expect(TestBed.inject(Router).url).toContain('/iniciar-sesion');
+  });
+
+  it('lista reservas paginadas e indica cuando requiere revisión manual', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+
+    harness = await RouterTestingHarness.create('/mis-reservas');
+    const req = http.expectOne(r => r.url === '/api/reservas/mis-reservas');
+    req.flush({
+      content: [{
+        id: 51,
+        paqueteNombre: 'Machu Picchu Clásico',
+        fechaSalida: '2026-12-28',
+        cantidadPersonas: 2,
+        precioTotal: 800,
+        estadoReserva: 'OBSERVADA',
+        estadoPago: 'RECHAZADO',
+        fechaReserva: '2026-12-25T09:00:00',
+        requiereRevisionManual: true
+      }],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1
+    });
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
+    expect(harness.routeNativeElement!.textContent).toContain('Revisión manual');
+  });
+
+  it('carga comprobante Blob, revoca ObjectURL al destruir y reenvía comprobante cuando permiteReenvio=true', async () => {
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:comprobante-1');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+
+    harness = await RouterTestingHarness.create('/mis-reservas/51');
+    http.expectOne('/api/reservas/51').flush(detalleObservado);
+    await renderizar();
+
+    const imgReq = http.expectOne('/api/reservas/51/comprobante');
+    expect(imgReq.request.responseType).toBe('blob');
+    imgReq.flush(new Blob(['img'], { type: 'image/png' }));
+    await renderizar();
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    const vista = harness.routeDebugElement!.query(By.directive(DetalleReserva)).componentInstance as DetalleReserva;
+    expect(vista.comprobanteUrl()).toBe('blob:comprobante-1');
+    expect(harness.routeNativeElement!.textContent).toContain('Reenviar comprobante');
+
+    vista.form.controls.metodoPago.setValue('PLIN');
+    vista.nuevoArchivo.set(new File(['nuevo'], 'plin.png', { type: 'image/png' }));
+    const envio = vista.enviarNuevoComprobante();
+    const put = http.expectOne('/api/reservas/51/comprobante');
+    expect(put.request.method).toBe('PUT');
+    put.flush({
+      reservaId: 51,
+      estadoReserva: 'PENDIENTE',
+      estadoPago: 'EN_REVISION',
+      metodoPago: 'PLIN',
+      numeroVersion: 2,
+      fechaVencimientoCorreccion: null,
+      reenvioUtilizado: true,
+      requiereRevisionManual: false,
+      permiteReenvio: false
+    });
+    await envio;
+
+    // Recarga detalle y nuevo comprobante tras el reenvío.
+    http.expectOne('/api/reservas/51').flush({
+      ...detalleObservado,
+      estadoReserva: 'PENDIENTE',
+      estadoPago: 'EN_REVISION',
+      metodoPago: 'PLIN',
+      numeroVersion: 2,
+      reenvioUtilizado: true,
+      permiteReenvio: false,
+      fechaVencimientoCorreccion: null
+    });
+    await renderizar();
+    http.expectOne('/api/reservas/51/comprobante').flush(new Blob(['img2'], { type: 'image/png' }));
+    await renderizar();
+
+    expect(harness.routeNativeElement!.querySelector('.resubmit-box')).toBeNull();
+    harness.fixture.destroy();
+    expect(revokeSpy).toHaveBeenCalled();
+  });
+});
