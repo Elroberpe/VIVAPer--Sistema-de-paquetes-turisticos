@@ -4,6 +4,7 @@ import com.visiontour.proveedor.dto.*;
 import com.visiontour.proveedor.entity.Proveedor;
 import com.visiontour.proveedor.exception.*;
 import com.visiontour.proveedor.repository.ProveedorRepository;
+import com.visiontour.proveedor.repository.ProveedorServicioRepository;
 import com.visiontour.servicio.entity.Servicio;
 import com.visiontour.servicio.repository.ServicioRepository;
 import java.util.*;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProveedorServiceImpl implements ProveedorService {
     private final ProveedorRepository proveedores;
     private final ServicioRepository servicios;
+    private final ProveedorServicioRepository proveedorServicios;
 
     @Override
     @Transactional
@@ -122,12 +124,23 @@ public class ProveedorServiceImpl implements ProveedorService {
         if (seleccionados.stream().anyMatch(s -> !Boolean.TRUE.equals(s.getEstado()) && !anteriores.contains(s.getIdServicio()))) {
             throw new ConflictoProveedorException("Solo se pueden agregar servicios activos.");
         }
+        Set<Long> idsSolicitados = new HashSet<>(ids);
+        List<Long> idsQuitados = anteriores.stream().filter(id -> !idsSolicitados.contains(id)).toList();
+        // Protege asociaciones referenciadas por paquetes evitando borrar y recrear filas existentes.
+        if (proveedor.getIdProveedor() != null && !idsQuitados.isEmpty()
+                && proveedorServicios.existenAsociacionesEnPaquetes(proveedor.getIdProveedor(), idsQuitados)) {
+            throw new ConflictoProveedorException("No se puede quitar un servicio asociado a un paquete turístico.");
+        }
         proveedor.setRuc(request.ruc());
         proveedor.setNombre(request.nombre());
         proveedor.setEncargado(request.encargado());
         proveedor.setEmail(request.email());
         proveedor.setTelefono(request.telefono());
-        proveedor.getServicios().clear();
-        proveedor.getServicios().addAll(seleccionados);
+        // Modificación por diferencia (sin .clear()) para preservar el ID surrogate de proveedor_servicio.
+        proveedor.getServicios().removeIf(servicio -> !idsSolicitados.contains(servicio.getIdServicio()));
+        Set<Long> actuales = proveedor.getServicios().stream().map(Servicio::getIdServicio).collect(Collectors.toSet());
+        seleccionados.stream()
+            .filter(servicio -> !actuales.contains(servicio.getIdServicio()))
+            .forEach(proveedor.getServicios()::add);
     }
 }
