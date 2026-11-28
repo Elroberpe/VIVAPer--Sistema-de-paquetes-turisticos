@@ -22,7 +22,7 @@
     <div class="empty-state"><i class="bi bi-geo-alt" aria-hidden="true"></i><h3>Pronto habrá nuevos destinos.</h3><p>Vuelve a visitarnos para descubrir más lugares del Perú.</p></div>
   } @else {
     <div class="destination-grid">@for (destino of estadoDestinos().destinos; track destino.idDestino) {
-      <a class="destination-card" [routerLink]="['/destinos', destino.idDestino]"><vp-destino-imagen [url]="destino.imagenUrl" [nombre]="destino.nombre" /><div class="destination-shade"></div><div class="destination-copy"><span>{{ destino.subtitulo }}</span><h3>{{ destino.nombre }}</h3></div><span class="destination-arrow"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+      <vp-destino-card [destino]="destino" />
     }</div>
   }
 </section>

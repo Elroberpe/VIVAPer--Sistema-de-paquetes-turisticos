@@ -9,13 +9,13 @@ import { PaqueteCard } from '../../paquetes/components/paquete-card';
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
 import { mensajeDestinosPublicos } from '../../destinos/data-access/destinos-errors';
 import { Destino } from '../../destinos/models/destino';
-import { DestinoImagen } from '../../destinos/components/destino-imagen';
+import { DestinoCard } from '../../destinos/components/destino-card';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 
 const estadoDestinosInicial = { cargando: true, error: '', destinos: [] as Destino[] };
 const estadoPaquetesInicial = { cargando: true, error: '', paquetes: [] as PaqueteResumenResponse[] };
 
-@Component({ selector: 'vp-inicio', imports: [RouterLink, Buscador, PaqueteCard, DestinoImagen], templateUrl: './inicio.html', styleUrl: './inicio.css' })
+@Component({ selector: 'vp-inicio', imports: [RouterLink, Buscador, PaqueteCard, DestinoCard], templateUrl: './inicio.html', styleUrl: './inicio.css' })
 export class Inicio {
   private readonly repository = inject(PaquetesRepository);
   private readonly destinosRepo = inject(DestinosRepository);

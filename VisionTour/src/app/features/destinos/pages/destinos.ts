@@ -5,11 +5,11 @@ import { BehaviorSubject, catchError, map, of, startWith, switchMap } from 'rxjs
 import { DestinosRepository } from '../data-access/destinos.repository';
 import { mensajeDestinosPublicos } from '../data-access/destinos-errors';
 import { Destino } from '../models/destino';
-import { DestinoImagen } from '../components/destino-imagen';
+import { DestinoCard } from '../components/destino-card';
 
 const estadoInicial = { cargando: true, error: '', destinos: [] as Destino[] };
 
-@Component({ selector: 'vp-destinos', imports: [RouterLink, DestinoImagen], templateUrl: './destinos.html', styleUrl: './destinos.css' })
+@Component({ selector: 'vp-destinos', imports: [RouterLink, DestinoCard], templateUrl: './destinos.html', styleUrl: './destinos.css' })
 export class Destinos {
   private readonly repo = inject(DestinosRepository);
   private readonly recarga = new BehaviorSubject<void>(undefined);

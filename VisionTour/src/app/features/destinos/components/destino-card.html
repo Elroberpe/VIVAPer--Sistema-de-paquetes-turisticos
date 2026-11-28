@@ -1,0 +1,10 @@
+<a class="destination-card" [routerLink]="['/destinos', destino().idDestino]">
+  <vp-destino-imagen [url]="destino().imagenUrl" [nombre]="destino().nombre" />
+  <div class="destination-shade"></div>
+  <div class="destination-copy">
+    <span>{{ destino().subtitulo }}</span>
+    @if (nivelTitulo() === 2) { <h2 class="destination-name">{{ destino().nombre }}</h2> }
+    @else { <h3 class="destination-name">{{ destino().nombre }}</h3> }
+  </div>
+  <span class="destination-arrow"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+</a>

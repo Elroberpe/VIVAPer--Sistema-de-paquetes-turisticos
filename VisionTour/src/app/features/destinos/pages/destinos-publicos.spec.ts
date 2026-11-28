@@ -52,12 +52,11 @@ describe('Destinos para visitantes', () => {
     const request = await lista();
     expect(request.request.params.keys()).toEqual([]);
     const contenido = harness.routeNativeElement!;
-    const tarjeta = contenido.querySelector('.destination-feature')!;
+    const tarjeta = contenido.querySelector('vp-destino-card')!;
     expect(tarjeta.textContent).toContain(destino.nombre);
-    expect(tarjeta.textContent).toContain(destino.ubicacion);
     expect(tarjeta.textContent).toContain(destino.subtitulo);
     expect(tarjeta.textContent).not.toContain('Conoce los paisajes del norte.');
-    expect(tarjeta.querySelector('a.destination-link')?.getAttribute('href')).toBe('/destinos/37');
+    expect(tarjeta.querySelector('a.destination-card')?.getAttribute('href')).toBe('/destinos/37');
     expect(tarjeta.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Sin imagen de Destino real del norte');
     expect(contenido.querySelector('.admin-sidebar')).toBeNull();
     expect(contenido.querySelector('.customer-login')).not.toBeNull();
@@ -67,7 +66,7 @@ describe('Destinos para visitantes', () => {
   it('presenta todos los destinos recibidos sin imponer las seis filas del panel', async () => {
     await abrir();
     await lista(Array.from({ length: 7 }, (_, i) => ({ ...destino, idDestino: i + 1 })));
-    expect(harness.routeNativeElement!.querySelectorAll('.destination-feature')).toHaveLength(7);
+    expect(harness.routeNativeElement!.querySelectorAll('vp-destino-card')).toHaveLength(7);
     expect(harness.routeNativeElement!.querySelector('.pagination-controls')).toBeNull();
   });
 
@@ -91,7 +90,7 @@ describe('Destinos para visitantes', () => {
 
   it('navega desde la tarjeta hasta el detalle público y conserva el layout de visitantes', async () => {
     await abrir(); await lista();
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.destination-feature a.destination-link')!.click();
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.destination-card')!.click();
     const request = await tomar(`${url}/37`);
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(destino); await renderizar();
@@ -159,7 +158,7 @@ describe('Destinos para visitantes', () => {
     await renderizar();
     await harness.navigateByUrl('/destinos');
     await lista([]);
-    expect(harness.routeNativeElement!.querySelector('.destination-feature')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('vp-destino-card')).toBeNull();
     expect(harness.routeNativeElement!.textContent).toContain('Pronto habrá nuevos destinos');
   });
 

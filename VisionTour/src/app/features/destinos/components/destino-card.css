@@ -1,0 +1,13 @@
+:host { display: block; min-width: 0; }
+.destination-card { position: relative; aspect-ratio: 1.18; border-radius: var(--radius-card); overflow: hidden; display: block; color: var(--color-on-brand); background: var(--color-brand); }
+.destination-card > vp-destino-imagen { width: 100%; height: 100%; border-radius: 0; transition: transform .4s ease; }
+.destination-card:hover > vp-destino-imagen { transform: scale(1.05); }
+.destination-shade { position: absolute; inset: 0; background: linear-gradient(0deg, #041728cf, transparent 75%); }
+.destination-copy { position: absolute; bottom: 1.3rem; left: 1.3rem; right: 2.5rem; }
+.destination-copy > span { font-size: 9px; color: var(--color-on-brand); }
+.destination-name { font-size: 25px; font-weight: 700; letter-spacing: -.6px; margin: .4rem 0 0; }
+.destination-name, .destination-copy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.destination-arrow { position: absolute; right: 1rem; bottom: 1.3rem; width: 29px; height: 29px; border: 1px solid #ffffff65; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
+@media (width < 1000px) { .destination-card { aspect-ratio: 1.5; } }
+@media (width < 768px) { .destination-card { aspect-ratio: .95; } .destination-copy { left: .9rem; bottom: 1rem; } .destination-name { font-size: 21px; } .destination-copy > span { font-size: 8px; line-height: 1.5; } .destination-arrow { right: .6rem; bottom: 1rem; width: 24px; height: 24px; } }
+@media (prefers-reduced-motion: reduce) { .destination-card > vp-destino-imagen { transition: none; } .destination-card:hover > vp-destino-imagen { transform: none; } }
