@@ -6,10 +6,11 @@
 
   <div class="catalog-layout">
     <aside class="filters" aria-label="Filtros de experiencias">
-      <div class="filters-heading"><h2>Afina tu aventura</h2><button type="button" (click)="limpiar()">Limpiar</button></div>
+      <div class="filters-heading"><h2>Afina tu aventura</h2></div>
+      <form [formGroup]="formFiltros" (ngSubmit)="aplicarFiltros()">
       <div class="filter-field">
         <label class="form-label" for="filtro-destino">Destino</label>
-        <select class="form-select" id="filtro-destino" [value]="filtros().destinoId ?? ''" (change)="actualizar('destinoId', $any($event.target).value)">
+        <select class="form-select" id="filtro-destino" formControlName="destinoId">
           <option value="">Todo el Perú</option>
           @for (destino of destinos(); track destino.idDestino) {
             <option [value]="destino.idDestino">{{ destino.nombre }}</option>
@@ -18,12 +19,17 @@
       </div>
       <div class="filter-field">
         <label class="form-label" for="filtro-precio-min">Precio mínimo (S/)</label>
-        <input class="form-control" id="filtro-precio-min" type="number" min="0" step="10" placeholder="0" [value]="filtros().precioMin ?? ''" (change)="actualizar('precioMin', $any($event.target).value)">
+        <input class="form-control" id="filtro-precio-min" type="number" min="0" step="any" placeholder="0" formControlName="precioMin">
       </div>
       <div class="filter-field">
         <label class="form-label" for="filtro-precio-max">Precio máximo (S/)</label>
-        <input class="form-control" id="filtro-precio-max" type="number" min="0" step="10" placeholder="Sin límite" [value]="filtros().precioMax ?? ''" (change)="actualizar('precioMax', $any($event.target).value)">
+        <input class="form-control" id="filtro-precio-max" type="number" min="0" step="any" placeholder="Sin límite" formControlName="precioMax">
       </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="formFiltros.invalid"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
+        <button type="button" class="btn btn-outline-brand" (click)="limpiar()"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Limpiar filtros</button>
+      </div>
+      </form>
       <div class="filter-note"><i class="bi bi-compass" aria-hidden="true"></i><p>Un buen viaje empieza<br>con un poco de curiosidad.</p></div>
     </aside>
 

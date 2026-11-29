@@ -126,6 +126,44 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
   });
 
+  it('espera a aplicar los filtros, vuelve a la primera página y permite limpiarlos', async () => {
+    harness = await RouterTestingHarness.create('/paquetes?precioMin=200&pagina=2');
+    http.expectOne('/api/public/destinos').flush([{ idDestino: 1, nombre: 'Cusco', estado: true }]);
+    http.expectOne(r => r.url === '/api/public/paquetes').flush({ ...paginaCatalogo, page: 1 });
+    await renderizar();
+    const contenido = harness.routeNativeElement!;
+    const minimo = contenido.querySelector<HTMLInputElement>('#filtro-precio-min')!;
+    const maximo = contenido.querySelector<HTMLInputElement>('#filtro-precio-max')!;
+    const destino = contenido.querySelector<HTMLSelectElement>('#filtro-destino')!;
+    expect(minimo.value).toBe('200');
+    destino.value = '1'; destino.dispatchEvent(new Event('change', { bubbles: true }));
+    minimo.value = '100'; minimo.dispatchEvent(new Event('input', { bubbles: true }));
+    maximo.value = '800'; maximo.dispatchEvent(new Event('input', { bubbles: true }));
+    await renderizar();
+    http.expectNone(r => r.url === '/api/public/paquetes');
+    contenido.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await renderizar();
+    const consulta = http.expectOne(r => r.url === '/api/public/paquetes');
+    expect(consulta.request.params.get('destinoId')).toBe('1');
+    expect(consulta.request.params.get('precioMin')).toBe('100');
+    expect(consulta.request.params.get('precioMax')).toBe('800');
+    expect(consulta.request.params.get('page')).toBe('0');
+    consulta.flush(paginaCatalogo); await renderizar();
+    contenido.querySelector<HTMLButtonElement>('.filter-actions button[type="button"]')!.click();
+    await renderizar();
+    const sinFiltros = http.expectOne(r => r.url === '/api/public/paquetes');
+    expect(sinFiltros.request.params.has('destinoId')).toBe(false);
+    expect(sinFiltros.request.params.has('precioMin')).toBe(false);
+    expect(sinFiltros.request.params.has('precioMax')).toBe(false);
+    sinFiltros.flush(paginaCatalogo); await renderizar();
+    expect(minimo.value).toBe(''); expect(maximo.value).toBe(''); expect(destino.value).toBe('');
+    minimo.value = '300'; minimo.dispatchEvent(new Event('input', { bubbles: true }));
+    contenido.querySelector<HTMLButtonElement>('.filter-actions button[type="button"]')!.click();
+    await renderizar();
+    expect(minimo.value).toBe('');
+    http.expectNone(r => r.url === '/api/public/paquetes');
+  });
+
   it('muestra fecha, cupos y estado en cada opción e invita a iniciar sesión al visitante', async () => {
     harness = await RouterTestingHarness.create('/paquetes/10?salidaId=20');
     const req = http.expectOne('/api/public/paquetes/10');
