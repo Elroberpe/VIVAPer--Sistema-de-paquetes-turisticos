@@ -85,14 +85,8 @@
             </div>
           </div>
         </article>
-        <article class="detail-card included-services">
-          <h2><i class="bi bi-layers" aria-hidden="true"></i> Servicios incluidos</h2>
-          <vp-servicios-incluidos [servicios]="r.servicios" />
-        </article>
-        <article class="detail-card travel-itinerary">
-          <h2><i class="bi bi-map" aria-hidden="true"></i> Itinerario del viaje</h2>
-          <vp-itinerario-paquete [itinerario]="r.itinerario" />
-        </article>
+        <vp-servicios-incluidos [servicios]="r.servicios" />
+        <vp-itinerario-paquete [itinerario]="r.itinerario" />
       </div>
       <div class="detail-column">
         <article class="detail-card">

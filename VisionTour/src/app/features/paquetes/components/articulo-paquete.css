@@ -1,0 +1,4 @@
+.package-section { background: var(--color-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-lg); box-shadow: var(--shadow-card); min-width: 0; }
+.package-section h2 { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-brand); font-size: 17px; font-weight: 700; margin: 0 0 var(--space-md); overflow-wrap: anywhere; }
+.package-section h2 i { color: var(--color-action-readable); }
+@media (width < 576px) { .package-section { padding: var(--space-md); } }

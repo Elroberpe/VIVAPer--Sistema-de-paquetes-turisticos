@@ -4,7 +4,7 @@ import { ServicioIncluidoResponse } from '../models/paquete-api';
 @Component({
   selector: 'vp-servicios-incluidos',
   templateUrl: './servicios-incluidos.html',
-  styleUrl: './servicios-incluidos.css'
+  styleUrls: ['./articulo-paquete.css', './servicios-incluidos.css']
 })
 export class ServiciosIncluidos {
   readonly servicios = input.required<ServicioIncluidoResponse[]>();

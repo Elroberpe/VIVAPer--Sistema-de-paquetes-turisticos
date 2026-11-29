@@ -4,7 +4,7 @@ import { ItinerarioDiaResponse } from '../models/paquete-api';
 @Component({
   selector: 'vp-itinerario-paquete',
   templateUrl: './itinerario-paquete.html',
-  styleUrl: './itinerario-paquete.css'
+  styleUrls: ['./articulo-paquete.css', './itinerario-paquete.css']
 })
 export class ItinerarioPaquete {
   readonly itinerario = input.required<ItinerarioDiaResponse[]>();

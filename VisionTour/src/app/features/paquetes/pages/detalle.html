@@ -137,12 +137,10 @@
           }
         </div>
         <section class="detail-tab-panel" id="detalle-panel-itinerario" role="tabpanel" aria-labelledby="detalle-tab-itinerario" [hidden]="seccion() !== 'itinerario'">
-          <h2>Itinerario día a día</h2>
           <vp-itinerario-paquete [itinerario]="paquete.itinerario" />
         </section>
 
         <section class="detail-tab-panel" id="detalle-panel-servicios" role="tabpanel" aria-labelledby="detalle-tab-servicios" [hidden]="seccion() !== 'servicios'">
-          <h2>Servicios incluidos</h2>
           <vp-servicios-incluidos [servicios]="paquete.servicios" />
         </section>
 
