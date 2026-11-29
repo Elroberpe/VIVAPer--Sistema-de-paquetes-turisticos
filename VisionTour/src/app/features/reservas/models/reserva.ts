@@ -101,6 +101,7 @@ export interface ReservaDecisionResponse {
 }
 
 export interface DetalleAdministrativoResponse {
+  clienteId: number;
   motivoRetencion: string | null;
   decisiones: ReservaDecisionResponse[];
   historialPago: PagoHistorialResponse;

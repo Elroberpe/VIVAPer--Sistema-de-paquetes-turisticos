@@ -9,6 +9,8 @@ import { ReservasRepository } from '../../reservas/data-access/reservas.reposito
 import { PagosRepository } from '../../reservas/data-access/pagos.repository';
 import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../reservas/models/reserva';
 import { ReservaDetalleContenido } from '../../reservas/components/reserva-detalle-contenido';
+import { UsuariosRepository } from '../data-access/usuarios.repository';
+import { UsuarioDetalle } from '../models/usuario';
 import {
   ETIQUETAS_ACCION_RESERVA,
   ETIQUETAS_ESTADO_COMPROBANTE,
@@ -28,12 +30,15 @@ type PestanaAccion = 'aprobar' | 'observar' | 'retener' | 'resolver';
 export class ReservaDetalleModal {
   private readonly reservasRepo = inject(ReservasRepository);
   private readonly pagosRepo = inject(PagosRepository);
+  private readonly usuariosRepo = inject(UsuariosRepository);
   private readonly auth = inject(AuthSessionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   private consulta?: Subscription;
   private consultaImagen?: Subscription;
+  private consultaCliente?: Subscription;
+  private clienteSolicitadoId?: number;
   private idActual?: number;
 
   readonly actualizado = output<void>();
@@ -48,6 +53,10 @@ export class ReservaDetalleModal {
   readonly detalle = signal<ReservaDetalleResponse | null>(null);
   readonly cargando = signal(false);
   readonly error = signal('');
+  readonly cliente = signal<UsuarioDetalle | null>(null);
+  readonly cargandoCliente = signal(false);
+  readonly errorCliente = signal('');
+  readonly historialAbierto = signal(false);
 
   readonly versionMostrada = signal<number>(1);
   readonly comprobanteUrl = signal<string | null>(null);
@@ -107,6 +116,8 @@ export class ReservaDetalleModal {
   abrir(id: number) {
     if (!Number.isInteger(id) || id <= 0 || !this.auth.esAdministrador()) return;
     this.idActual = id;
+    this.limpiarCliente();
+    this.historialAbierto.set(false);
     this.detalle.set(null);
     this.error.set('');
     this.mensajeAccion.set('');
@@ -129,6 +140,7 @@ export class ReservaDetalleModal {
         this.detalle.set(d);
         this.cargando.set(false);
         this.inicializarFormularios(d);
+        this.cargarCliente();
         this.cargarComprobante(d.id, d.numeroVersion);
       },
       error: err => {
@@ -153,6 +165,26 @@ export class ReservaDetalleModal {
         this.limpiarComprobante();
         this.errorComprobante.set('No pudimos cargar la imagen del comprobante.');
         this.cargandoComprobante.set(false);
+      }
+    });
+  }
+
+  cargarCliente(forzar = false) {
+    const id = this.detalle()?.detalleAdministrativo?.clienteId;
+    if (!id || !Number.isSafeInteger(id) || id <= 0) {
+      this.limpiarCliente();
+      this.errorCliente.set('Los datos del cliente no están disponibles.');
+      return;
+    }
+    if (!forzar && this.clienteSolicitadoId === id && (this.cliente() || this.cargandoCliente())) return;
+    this.limpiarCliente();
+    this.clienteSolicitadoId = id;
+    this.cargandoCliente.set(true);
+    this.consultaCliente = this.usuariosRepo.detalle(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: cliente => { this.cliente.set(cliente); this.cargandoCliente.set(false); },
+      error: error => {
+        this.errorCliente.set(mensajeErrorApi(error, 'No pudimos cargar los datos del cliente.'));
+        this.cargandoCliente.set(false);
       }
     });
   }
@@ -298,6 +330,7 @@ export class ReservaDetalleModal {
     this.consulta?.unsubscribe();
     this.consultaImagen?.unsubscribe();
     this.limpiarComprobante();
+    this.limpiarCliente();
     this.detalle.set(null);
     this.dialog().nativeElement.close();
   }
@@ -327,5 +360,13 @@ export class ReservaDetalleModal {
       URL.revokeObjectURL(actual);
       this.comprobanteUrl.set(null);
     }
+  }
+
+  private limpiarCliente() {
+    this.consultaCliente?.unsubscribe();
+    this.clienteSolicitadoId = undefined;
+    this.cliente.set(null);
+    this.cargandoCliente.set(false);
+    this.errorCliente.set('');
   }
 }

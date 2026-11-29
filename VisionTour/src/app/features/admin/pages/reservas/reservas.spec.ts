@@ -11,6 +11,10 @@ import { SesionAdmin } from '../../../auth/models/sesion';
 import { ReservaDetalleResponse, ReservasPaginaResponse } from '../../../reservas/models/reserva';
 import { ReservasAdmin } from './reservas';
 
+const clienteReserva = {
+  id: 7, nombre: 'Luis', apellido: 'Viajero', usuario: 'luis', correo: 'luis@example.test', celular: '987654321', rol: 'CLIENTE', activo: true, fechaRegistro: '2026-10-15T09:00:00'
+};
+
 const paginaReservas: ReservasPaginaResponse = {
   content: [
     {
@@ -52,7 +56,7 @@ const detallePendiente: ReservaDetalleResponse = {
   permiteReenvio: false,
   resultadoCierre: null,
   detalleAdministrativo: {
-    motivoRetencion: null,
+    clienteId: 7, motivoRetencion: null,
     decisiones: [],
     historialPago: {
       versiones: [{ numeroVersion: 1, metodoPago: 'YAPE', estado: 'EN_REVISION', fechaEnvio: '2026-12-25T09:00:00', revisadoPor: null, fechaRevision: null, motivoRechazo: null }],
@@ -121,6 +125,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     const modal = vista.detalleModal();
     modal.abrir(51);
     http.expectOne('/api/reservas/51').flush(detallePendiente);
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '1').flush(new Blob(['img']));
     await renderizar();
 
@@ -149,7 +154,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
       requiereRevisionManual: true,
       numeroVersion: 2,
       detalleAdministrativo: {
-        motivoRetencion: 'Segundo rechazo',
+        clienteId: 7, motivoRetencion: 'Segundo rechazo',
         decisiones: [{ accion: 'RETENCION', actorId: 1, motivo: 'Segundo rechazo', fecha: '2026-12-26T15:00:00' }],
         historialPago: detallePendiente.detalleAdministrativo!.historialPago
       }
@@ -159,6 +164,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     const modal = vista.detalleModal();
     modal.abrir(51);
     http.expectOne('/api/reservas/51').flush(detalleRetenida);
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '2').flush(new Blob(['img']));
     await renderizar();
 
@@ -196,7 +202,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
       servicios: [{ id: 1, nombre: 'Transporte' }],
       itinerario: [{ numeroDia: 1, descripcion: 'Traslado al hotel' }],
       detalleAdministrativo: {
-        motivoRetencion: null,
+        clienteId: 7, motivoRetencion: null,
         decisiones: [],
         historialPago: {
           movimiento: null,
@@ -211,12 +217,17 @@ describe('Panel Admin — Reservas y Pagos', () => {
     const modal = vista.detalleModal();
     modal.abrir(51);
     http.expectOne('/api/reservas/51').flush(detalleConHistorial);
+    const usuario = http.expectOne('/api/usuarios/7');
+    expect(usuario.request.headers.get('Authorization')).toBe('Bearer jwt-admin');
+    usuario.flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '2').flush(new Blob(['v2']));
     await renderizar();
     const dialog = modal.dialog().nativeElement;
     expect(dialog.querySelector('.services-list')?.textContent).toContain('Transporte');
     expect(dialog.querySelector('.itinerary-list')?.textContent).toContain('Traslado al hotel');
     expect(dialog.querySelector('.resubmit-box')).toBeNull();
+    expect(dialog.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
+    expect(dialog.querySelector('.customer-details')?.textContent).toContain('luis@example.test');
     expect(dialog.textContent).toContain('Historial de comprobantes');
     const versionAnterior = Array.from(dialog.querySelectorAll<HTMLButtonElement>('.receipt-version-controls button')).find(button => button.textContent?.trim() === 'v1')!;
     versionAnterior.click();
@@ -243,6 +254,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     const modal = vista.detalleModal();
     modal.abrir(51);
     http.expectOne('/api/reservas/51').flush({ ...detallePendiente, paqueteImagen: '/api/paquetes/10/imagen' });
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
     await renderizar();
     const imagen = http.expectOne('/api/paquetes/10/imagen');
@@ -253,5 +265,40 @@ describe('Panel Admin — Reservas y Pagos', () => {
     expect(modal.dialog().nativeElement.open).toBe(false);
     expect(revocarUrl).toHaveBeenCalledWith('blob:recibo');
     expect(revocarUrl).toHaveBeenCalledWith('blob:paquete');
+  });
+
+  it('mantiene la reserva visible si falla el cliente y reintenta solo esa consulta', async () => {
+    await abrir();
+    const modal = vista.detalleModal();
+    modal.abrir(51);
+    http.expectOne('/api/reservas/51').flush(detallePendiente);
+    http.expectOne('/api/usuarios/7').flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+    expect(modal.dialog().nativeElement.querySelector('.package-overview')?.textContent).toContain('Machu Picchu Clásico');
+    expect(modal.errorCliente()).toBeTruthy();
+    modal.dialog().nativeElement.querySelector<HTMLButtonElement>('.customer-card button')!.click();
+    http.expectNone('/api/reservas/51');
+    http.expectOne('/api/usuarios/7').flush(clienteReserva); await renderizar();
+    expect(modal.errorCliente()).toBe('');
+    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
+  });
+
+  it('cancela la consulta del cliente anterior al abrir otra reserva', async () => {
+    await abrir();
+    const modal = vista.detalleModal();
+    modal.abrir(51);
+    http.expectOne('/api/reservas/51').flush(detallePendiente);
+    const anterior = http.expectOne('/api/usuarios/7');
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    modal.abrir(52);
+    expect(anterior.cancelled).toBe(true);
+    expect(modal.cliente()).toBeNull();
+    http.expectOne('/api/reservas/52').flush({ ...detallePendiente, id: 52, detalleAdministrativo: { ...detallePendiente.detalleAdministrativo!, clienteId: 8 } });
+    http.expectOne('/api/usuarios/8').flush({ ...clienteReserva, id: 8, nombre: 'Ana', apellido: 'Viajera' });
+    http.expectOne(r => r.url === '/api/reservas/52/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).toContain('Ana Viajera');
+    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).not.toContain('Luis Viajero');
   });
 });

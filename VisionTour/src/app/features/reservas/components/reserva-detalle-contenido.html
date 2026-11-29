@@ -6,6 +6,7 @@
     <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
     <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
   </div>
+  <ng-content select="[reserva-acciones-cabecera]" />
 </div>
 
 <ng-content select="[reserva-avisos]" />
@@ -38,6 +39,7 @@
 
 <div class="detail-grid">
   <div class="detail-column">
+    <div class="customer-slot"><ng-content select="[reserva-cliente]" /></div>
     <article class="detail-card package-overview">
       <vp-imagen-paquete-reserva class="package-image" [ruta]="r.paqueteImagen" />
       <div>
@@ -52,28 +54,28 @@
         </div>
       </div>
     </article>
-    <vp-servicios-incluidos [servicios]="r.servicios" />
-    <vp-itinerario-paquete [itinerario]="r.itinerario" />
-    <ng-content select="[reserva-historial]" />
+    <vp-servicios-incluidos class="services-section" [servicios]="r.servicios" />
+    <vp-itinerario-paquete class="itinerary-section" [itinerario]="r.itinerario" />
+    <div class="history-slot"><ng-content select="[reserva-historial]" /></div>
   </div>
   <div class="detail-column">
-    <article class="detail-card">
+    <article class="detail-card travel-dates">
       <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> Datos del viaje</h2>
       <dl class="summary-list">
         <div><dt>Inicio</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
         <div><dt>Fin</dt><dd>{{ r.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
-        <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
       </dl>
     </article>
-    <article class="detail-card">
+    <article class="detail-card payment-summary">
       <h2><i class="bi bi-credit-card" aria-hidden="true"></i> Resumen de pago</h2>
       <dl class="summary-list">
         <div><dt>Precio por persona</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
+        <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
         <div class="payment-total"><dt>Total de la reserva</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
       </dl>
     </article>
-    <article class="detail-card">
-      <h2><i class="bi bi-receipt" aria-hidden="true"></i> Pago</h2>
+    <article class="detail-card payment-receipt">
+      <h2><i class="bi bi-receipt" aria-hidden="true"></i> Pago y comprobante</h2>
       <dl class="summary-list">
         <div><dt>Método de pago</dt><dd>{{ etiquetasMetodo[comprobanteMostrado()?.metodoPago ?? r.metodoPago] }}</dd></div>
         <div><dt>Estado</dt><dd><span class="status-badge" [class]="clasePago(comprobanteMostrado()?.estado ?? r.estadoPago)">{{ etiquetasPago[comprobanteMostrado()?.estado ?? r.estadoPago] }}</span></dd></div>

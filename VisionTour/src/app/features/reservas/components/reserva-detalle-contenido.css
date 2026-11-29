@@ -14,6 +14,7 @@
 .alert-cierre, .alert-manual { display: flex; align-items: center; gap: .7rem; padding: .9rem 1.1rem; margin-bottom: 1.25rem; border-radius: var(--radius-control); background: #fff1e8; color: #8c3415; font-size: 13px; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
 .detail-column { display: grid; gap: var(--space-md); min-width: 0; }
+.customer-slot:empty, .history-slot:empty { display: none; }
 .detail-card { background: var(--color-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-lg); box-shadow: var(--shadow-card); min-width: 0; }
 .detail-card h2 { display: flex; align-items: center; gap: var(--space-sm); font-size: 17px; font-weight: 700; margin-bottom: var(--space-md); overflow-wrap: anywhere; }
 .detail-card h2 i, .package-meta i { color: var(--color-action-readable); }
@@ -34,5 +35,21 @@
 .receipt-viewer .receipt-preview { margin-top: var(--space-md); }
 .field-error { color: var(--color-error); font-size: 12px; margin: .4rem 0 0; }
 .receipt-preview { display: block; width: 100%; max-height: 520px; object-fit: contain; border-radius: var(--radius-control); border: 1px solid var(--color-border-subtle); background: #f8fafc; }
+:host(.admin-layout) .detail-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: var(--space-md); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: var(--color-card); }
+:host(.admin-layout) .detail-badges { flex: 1; padding: 0; background: transparent; }
+:host(.admin-layout) .reservation-reference { flex: 1 1 210px; }
+:host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.3fr); grid-template-areas: 'cliente cliente pago' 'paquete paquete pago' 'precios precios pago' 'fechas servicios pago' 'itinerario itinerario pago' 'historial historial pago'; gap: var(--space-md); }
+:host(.admin-layout) .detail-column { display: contents; }
+:host(.admin-layout) .customer-slot { grid-area: cliente; }
+:host(.admin-layout) .package-overview { grid-area: paquete; }
+:host(.admin-layout) .payment-summary { grid-area: precios; }
+:host(.admin-layout) .travel-dates { grid-area: fechas; }
+:host(.admin-layout) .services-section { grid-area: servicios; }
+:host(.admin-layout) .itinerary-section { grid-area: itinerario; }
+:host(.admin-layout) .history-slot { grid-area: historial; }
+:host(.admin-layout) .payment-receipt { grid-area: pago; }
+:host(.admin-layout) .detail-card { padding: var(--space-md); }
+:host(.admin-layout) .receipt-preview { max-height: 320px; }
 @container (width < 760px) { .detail-header, .detail-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (width < 760px) { :host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cliente' 'paquete' 'precios' 'fechas' 'servicios' 'itinerario' 'pago' 'historial'; } }
 @container (width < 576px) { .detail-card { padding: var(--space-md); } .package-overview { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .package-image { height: auto; aspect-ratio: 2 / 1; } }
