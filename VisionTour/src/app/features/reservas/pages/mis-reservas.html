@@ -3,9 +3,8 @@
 
   <div class="bookings-heading">
     <div>
-      <span class="eyebrow">TU HISTORIAL DE VIAJES</span>
-      <h1 class="page-heading">Mis reservas</h1>
-      <p class="page-description">Consulta el estado de tus reservas, la validación de tus comprobantes y realiza reenvíos si es necesario.</p>
+      <h1 class="page-heading"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Mis reservas</h1>
+      <p class="page-description">Consulta el estado de tus reservas, revisa los detalles y el comprobante de pago.</p>
     </div>
     <a class="btn btn-primary" routerLink="/paquetes">Explorar experiencias</a>
   </div>
@@ -31,27 +30,29 @@
       @for (reserva of fuente().datos.content; track reserva.id) {
         <article class="booking-card">
           <div class="booking-main">
+            <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
+            <div class="booking-meta">
+              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+              <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+            </div>
+          </div>
+          <div class="booking-status">
             <div class="booking-top">
-              <span class="booking-id">Reserva #{{ reserva.id }}</span>
               <span class="status-badge" [class]="claseReserva(reserva.estadoReserva)">{{ etiquetasReserva[reserva.estadoReserva] }}</span>
               <span class="status-badge" [class]="clasePago(reserva.estadoPago)">Pago: {{ etiquetasPago[reserva.estadoPago] }}</span>
               @if (reserva.requiereRevisionManual) {
                 <span class="status-badge badge-manual"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
               }
             </div>
-            <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
-            <div class="booking-meta">
-              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
-              <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
-              <span><i class="bi bi-clock" aria-hidden="true"></i> Registrada: {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</span>
-            </div>
+            <span class="booking-id">Reserva #{{ reserva.id }}</span>
+            <span class="booking-date">Fecha de reserva: {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</span>
           </div>
           <div class="booking-aside">
             <div class="booking-total">
               <small>Total</small>
               <strong>{{ reserva.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
             </div>
-            <a class="btn btn-outline-brand" [routerLink]="['/mis-reservas', reserva.id]">Ver detalle <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            <a class="btn btn-outline-brand" [routerLink]="['/mis-reservas', reserva.id]" [attr.aria-label]="'Ver detalle de reserva #' + reserva.id"><i class="bi bi-eye" aria-hidden="true"></i> Ver detalle</a>
           </div>
         </article>
       }
