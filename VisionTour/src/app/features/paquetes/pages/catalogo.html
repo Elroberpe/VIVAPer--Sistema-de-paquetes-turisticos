@@ -44,7 +44,7 @@
       } @else {
         <div class="row g-4">
           @for (paquete of resultados(); track paquete.id) {
-            <div class="col-md-6"><vp-paquete-card [paquete]="paquete" [contexto]="contexto()" /></div>
+            <div class="col-md-6 col-xl-4"><vp-paquete-card [paquete]="paquete" [contexto]="contexto()" /></div>
           }
         </div>
         @if (estado().datos.totalPages > 1) {
