@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
@@ -8,12 +8,13 @@ import { PaquetePublicoFiltroRequest, PaquetesPaginaResponse } from '../models/p
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
 import { PaqueteCard } from '../components/paquete-card';
 import { mensajeErrorApi } from '../../../core/http/api-error';
+import { BannerPagina } from '../../../shared/ui/banner-pagina';
 
 const tamanoPagina = 9;
 const paginaVacia: PaquetesPaginaResponse = { content: [], page: 0, size: tamanoPagina, totalElements: 0, totalPages: 0 };
 const estadoInicial = { cargando: true, error: '', datos: paginaVacia };
 
-@Component({ selector: 'vp-catalogo', imports: [RouterLink, PaqueteCard, ReactiveFormsModule], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
+@Component({ selector: 'vp-catalogo', imports: [BannerPagina, PaqueteCard, ReactiveFormsModule], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
 export class Catalogo {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

@@ -122,7 +122,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
     expect(comp.resultados()).toHaveLength(1);
     expect(reqPaquetes.request.params.has('favoritos')).toBe(false);
     expect(harness.routeNativeElement!.querySelector('.favorite-button')).toBeNull();
-    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('El Perú, a tu manera.');
+    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('Paquetes turísticos');
     expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
   });
 

@@ -6,10 +6,11 @@ import { DestinosRepository } from '../data-access/destinos.repository';
 import { mensajeDestinosPublicos } from '../data-access/destinos-errors';
 import { Destino } from '../models/destino';
 import { DestinoCard } from '../components/destino-card';
+import { BannerPagina } from '../../../shared/ui/banner-pagina';
 
 const estadoInicial = { cargando: true, error: '', destinos: [] as Destino[] };
 
-@Component({ selector: 'vp-destinos', imports: [RouterLink, DestinoCard], templateUrl: './destinos.html', styleUrl: './destinos.css' })
+@Component({ selector: 'vp-destinos', imports: [RouterLink, DestinoCard, BannerPagina], templateUrl: './destinos.html', styleUrl: './destinos.css' })
 export class Destinos {
   private readonly repo = inject(DestinosRepository);
   private readonly recarga = new BehaviorSubject<void>(undefined);
