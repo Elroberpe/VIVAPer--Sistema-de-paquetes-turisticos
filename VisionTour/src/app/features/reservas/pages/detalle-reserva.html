@@ -28,10 +28,11 @@
     @let r = estado().reserva!;
     <div class="detail-header">
       <div>
-        <span class="eyebrow">RESERVA #{{ r.id }}</span>
-        <h1 class="page-heading">{{ r.paqueteNombre }}</h1>
+        <h1 class="page-heading"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Detalle de mi reserva</h1>
+        <p class="page-description">Consulta la información de tu viaje y el estado de tu pago.</p>
       </div>
       <div class="detail-badges">
+        <div class="reservation-reference"><strong>Reserva #{{ r.id }}</strong><small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small></div>
         <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
         <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
       </div>
@@ -69,60 +70,91 @@
     }
 
     <div class="detail-grid">
-      <article class="detail-card">
-        <h2>Resumen de reserva y precios congelados</h2>
-        <dl class="summary-list">
-          <div><dt>Disponibilidad</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
-          <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
-          <div><dt>Precio unitario congelado</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
-          <div><dt>Total congelado</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
-          <div><dt>Método de pago</dt><dd>{{ etiquetasMetodo[r.metodoPago] }}</dd></div>
-          <div><dt>Versión de comprobante</dt><dd>Versión {{ r.numeroVersion }} @if (r.reenvioUtilizado) { (reenvío utilizado) }</dd></div>
-          <div><dt>Fecha de reserva</dt><dd>{{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-        </dl>
-
-        @if (r.permiteReenvio) {
-          <div class="resubmit-box">
-            <h3>Reenviar comprobante</h3>
-            <p>Puedes enviar un nuevo comprobante una única vez antes del vencimiento del plazo.</p>
-            <form [formGroup]="form" (ngSubmit)="enviarNuevoComprobante()" novalidate>
-              <div class="mb-3">
-                <label class="form-label" for="reenvio-metodo">Método de pago</label>
-                <select class="form-select" id="reenvio-metodo" formControlName="metodoPago">
-                  @for (metodo of metodosPago; track metodo.valor) {
-                    <option [value]="metodo.valor">{{ metodo.etiqueta }}</option>
-                  }
-                </select>
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="reenvio-archivo">Nuevo comprobante (JPG, PNG o WEBP, máx. 5 MiB)</label>
-                <input class="form-control" id="reenvio-archivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)">
-                @if (errorArchivo()) {
-                  <p class="field-error" role="alert">{{ errorArchivo() }}</p>
-                }
-              </div>
-              @if (errorReenvio()) {
-                <p class="field-error mb-3" role="alert">{{ errorReenvio() }}</p>
+      <div class="detail-column">
+        <article class="detail-card package-overview">
+          <vp-imagen-paquete-reserva class="package-image" [ruta]="r.paqueteImagen" />
+          <div>
+            <h2>{{ r.paqueteNombre }}</h2>
+            <div class="package-meta">
+              @if (r.destinoNombre || r.destinoUbicacion) {
+                <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ r.destinoNombre }}@if (r.destinoNombre && r.destinoUbicacion && r.destinoNombre !== r.destinoUbicacion) { · }@if (r.destinoUbicacion !== r.destinoNombre) { {{ r.destinoUbicacion }} }</span>
               }
-              <button class="btn btn-primary" type="submit" [disabled]="reenviando()">
-                @if (reenviando()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Reenviando… }
-                @else { Enviar nuevo comprobante }
-              </button>
-            </form>
+              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+              <span><i class="bi bi-people" aria-hidden="true"></i> {{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+            </div>
           </div>
-        }
-      </article>
+        </article>
+      </div>
+      <div class="detail-column">
+        <article class="detail-card">
+          <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> Datos del viaje</h2>
+          <dl class="summary-list">
+            <div><dt>Disponibilidad</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+            <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
+          </dl>
+        </article>
+        <article class="detail-card">
+          <h2><i class="bi bi-credit-card" aria-hidden="true"></i> Resumen de pago</h2>
+          <dl class="summary-list">
+            <div><dt>Precio por persona</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
+            <div class="payment-total"><dt>Total de la reserva</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
+          </dl>
+        </article>
+        <article class="detail-card">
+          <h2><i class="bi bi-receipt" aria-hidden="true"></i> Pago</h2>
+          <dl class="summary-list">
+            <div><dt>Método de pago</dt><dd>{{ etiquetasMetodo[r.metodoPago] }}</dd></div>
+            <div><dt>Estado</dt><dd><span class="status-badge" [class]="clasePago(r.estadoPago)">{{ etiquetasPago[r.estadoPago] }}</span></dd></div>
+            <div><dt>Comprobante</dt><dd>Versión {{ r.numeroVersion }} @if (r.reenvioUtilizado) { (reenvío utilizado) }</dd></div>
+          </dl>
 
-      <article class="detail-card">
-        <h2>Comprobante actual (versión {{ r.numeroVersion }})</h2>
-        @if (cargandoComprobante()) {
-          <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando imagen…</div>
-        } @else if (errorCargaComprobante()) {
-          <p class="field-error" role="alert">{{ errorCargaComprobante() }}</p>
-        } @else if (comprobanteUrl()) {
-          <img class="receipt-preview" [src]="comprobanteUrl()" [alt]="'Comprobante versión ' + r.numeroVersion + ' de la reserva #' + r.id">
-        }
-      </article>
+          <details class="receipt-viewer">
+            <summary><i class="bi bi-image" aria-hidden="true"></i> Ver comprobante</summary>
+            @if (cargandoComprobante()) {
+              <p role="status">Cargando imagen…</p>
+            } @else if (errorCargaComprobante()) {
+              <p class="field-error" role="alert">{{ errorCargaComprobante() }}</p>
+            } @else if (comprobanteUrl()) {
+              <img class="receipt-preview" [src]="comprobanteUrl()" [alt]="'Comprobante versión ' + r.numeroVersion + ' de la reserva #' + r.id">
+            }
+          </details>
+          @if (r.estadoPago === 'EN_REVISION') {
+            <p class="payment-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Estamos verificando tu comprobante de pago. Puedes consultar su estado en esta página.</p>
+          }
+
+          @if (r.permiteReenvio) {
+            <div class="resubmit-box" id="reenviar-comprobante">
+              <h3>Reenviar comprobante</h3>
+              <p>Puedes enviar un nuevo comprobante una única vez antes del vencimiento del plazo.</p>
+              <form [formGroup]="form" (ngSubmit)="enviarNuevoComprobante()" novalidate>
+                <div class="mb-3">
+                  <label class="form-label" for="reenvio-metodo">Método de pago</label>
+                  <select class="form-select" id="reenvio-metodo" formControlName="metodoPago">
+                    @for (metodo of metodosPago; track metodo.valor) {
+                      <option [value]="metodo.valor">{{ metodo.etiqueta }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="reenvio-archivo">Nuevo comprobante (JPG, PNG o WEBP, máx. 5 MiB)</label>
+                  <input class="form-control" id="reenvio-archivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)">
+                  @if (errorArchivo()) {
+                    <p class="field-error" role="alert">{{ errorArchivo() }}</p>
+                  }
+                </div>
+                @if (errorReenvio()) {
+                  <p class="field-error mb-3" role="alert">{{ errorReenvio() }}</p>
+                }
+                <button class="btn btn-primary" type="submit" [disabled]="reenviando()">
+                  @if (reenviando()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Reenviando… }
+                  @else { Enviar nuevo comprobante }
+                </button>
+              </form>
+            </div>
+          }
+        </article>
+
+      </div>
     </div>
   }
 </section>
