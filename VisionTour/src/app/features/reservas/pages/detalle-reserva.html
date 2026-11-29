@@ -75,21 +75,47 @@
           <vp-imagen-paquete-reserva class="package-image" [ruta]="r.paqueteImagen" />
           <div>
             <h2>{{ r.paqueteNombre }}</h2>
+            @if (r.paqueteSubtitulo) { <p class="package-subtitle">{{ r.paqueteSubtitulo }}</p> }
             <div class="package-meta">
               @if (r.destinoNombre || r.destinoUbicacion) {
                 <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ r.destinoNombre }}@if (r.destinoNombre && r.destinoUbicacion && r.destinoNombre !== r.destinoUbicacion) { · }@if (r.destinoUbicacion !== r.destinoNombre) { {{ r.destinoUbicacion }} }</span>
               }
-              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ r.duracionDias }} {{ r.duracionDias === 1 ? 'día' : 'días' }} / {{ r.duracionNoches }} {{ r.duracionNoches === 1 ? 'noche' : 'noches' }}</span>
               <span><i class="bi bi-people" aria-hidden="true"></i> {{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
             </div>
           </div>
+        </article>
+        <article class="detail-card included-services">
+          <h2><i class="bi bi-layers" aria-hidden="true"></i> Servicios incluidos</h2>
+          @if (r.servicios.length) {
+            <ul class="services-list">
+              @for (servicio of r.servicios; track servicio.id) {
+                <li><i class="bi bi-check2-circle" aria-hidden="true"></i><span>{{ servicio.nombre }}</span></li>
+              }
+            </ul>
+          } @else {
+            <p class="section-empty">No hay servicios registrados para este paquete.</p>
+          }
+        </article>
+        <article class="detail-card travel-itinerary">
+          <h2><i class="bi bi-map" aria-hidden="true"></i> Itinerario del viaje</h2>
+          @if (r.itinerario.length) {
+            <ol class="itinerary-list">
+              @for (dia of r.itinerario; track dia.numeroDia) {
+                <li><span class="day-number" aria-hidden="true">{{ dia.numeroDia }}</span><div><h3>Día {{ dia.numeroDia }}</h3><p>{{ dia.descripcion }}</p></div></li>
+              }
+            </ol>
+          } @else {
+            <p class="section-empty">No hay un itinerario registrado para este paquete.</p>
+          }
         </article>
       </div>
       <div class="detail-column">
         <article class="detail-card">
           <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> Datos del viaje</h2>
           <dl class="summary-list">
-            <div><dt>Disponibilidad</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+            <div><dt>Inicio</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+            <div><dt>Fin</dt><dd>{{ r.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
             <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
           </dl>
         </article>
@@ -106,6 +132,7 @@
             <div><dt>Método de pago</dt><dd>{{ etiquetasMetodo[r.metodoPago] }}</dd></div>
             <div><dt>Estado</dt><dd><span class="status-badge" [class]="clasePago(r.estadoPago)">{{ etiquetasPago[r.estadoPago] }}</span></dd></div>
             <div><dt>Comprobante</dt><dd>Versión {{ r.numeroVersion }} @if (r.reenvioUtilizado) { (reenvío utilizado) }</dd></div>
+            <div><dt>Fecha de envío</dt><dd>{{ r.fechaEnvioComprobante | date:'dd/MM/yyyy HH:mm' }}</dd></div>
           </dl>
 
           <details class="receipt-viewer">

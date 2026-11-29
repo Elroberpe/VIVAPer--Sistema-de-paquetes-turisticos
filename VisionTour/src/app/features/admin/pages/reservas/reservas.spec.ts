@@ -32,6 +32,7 @@ const paginaReservas: ReservasPaginaResponse = {
 };
 
 const detallePendiente: ReservaDetalleResponse = {
+  paqueteSubtitulo: null, duracionDias: 3, duracionNoches: 2, fechaRetorno: '2026-12-30', fechaEnvioComprobante: '2026-12-25T09:00:00', servicios: [], itinerario: [],
   id: 51,
   paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: null, destinoNombre: null, destinoUbicacion: null,
   fechaSalida: '2026-12-28',

@@ -13,6 +13,8 @@ import { ReservaDetalleResponse } from '../models/reserva';
 import { DetalleReserva } from './detalle-reserva';
 
 const detalleObservado: ReservaDetalleResponse = {
+  paqueteSubtitulo: 'Descubre la ciudadela inca', duracionDias: 3, duracionNoches: 2, fechaRetorno: '2026-12-30', fechaEnvioComprobante: '2026-12-25T09:30:00',
+  servicios: [{ id: 1, nombre: 'Transporte' }], itinerario: [{ numeroDia: 1, descripcion: 'Llegada y traslado al hotel' }],
   id: 51,
   paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: null, destinoNombre: null, destinoUbicacion: null,
   fechaSalida: '2026-12-28',
@@ -148,6 +150,12 @@ describe('Módulo Cliente — Mis Reservas', () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     const vista = harness.routeDebugElement!.query(By.directive(DetalleReserva)).componentInstance as DetalleReserva;
     expect(vista.comprobanteUrl()).toBe('blob:comprobante-1');
+    expect(harness.routeNativeElement!.querySelector('.package-subtitle')?.textContent).toContain('Descubre la ciudadela inca');
+    expect(harness.routeNativeElement!.querySelector('.services-list')?.textContent).toContain('Transporte');
+    expect(harness.routeNativeElement!.querySelector('.itinerary-list')?.textContent).toContain('Llegada y traslado al hotel');
+    expect(harness.routeNativeElement!.querySelector('.package-meta')?.textContent).toContain('3 días / 2 noches');
+    expect(harness.routeNativeElement!.textContent).toContain('25/12/2026 09:30');
+    http.expectNone(r => r.url.startsWith('/api/public/paquetes'));
     expect(harness.routeNativeElement!.textContent).toContain('Reenviar comprobante');
 
     vista.form.controls.metodoPago.setValue('PLIN');
@@ -171,6 +179,7 @@ describe('Módulo Cliente — Mis Reservas', () => {
     // Recarga detalle y nuevo comprobante tras el reenvío.
     http.expectOne('/api/reservas/51').flush({
       ...detalleObservado,
+      fechaEnvioComprobante: '2026-12-25T11:00:00',
       estadoReserva: 'PENDIENTE',
       estadoPago: 'EN_REVISION',
       metodoPago: 'PLIN',
@@ -184,7 +193,23 @@ describe('Módulo Cliente — Mis Reservas', () => {
     await renderizar();
 
     expect(harness.routeNativeElement!.querySelector('.resubmit-box')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('25/12/2026 11:00');
     harness.fixture.destroy();
     expect(revokeSpy).toHaveBeenCalled();
+  });
+
+  it('muestra estados vacíos para servicios e itinerario sin consultar el paquete', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+    harness = await RouterTestingHarness.create('/mis-reservas/51');
+    http.expectOne('/api/reservas/51').flush({ ...detalleObservado, paqueteSubtitulo: null, servicios: [], itinerario: [] });
+    await renderizar();
+    http.expectOne('/api/reservas/51/comprobante').flush(new Blob(['imagen'], { type: 'image/png' }));
+    await renderizar();
+    expect(harness.routeNativeElement!.querySelector('.package-subtitle')).toBeNull();
+    expect(harness.routeNativeElement!.querySelectorAll('.section-empty')).toHaveLength(2);
+    expect(harness.routeNativeElement!.querySelector('.services-list')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('.itinerary-list')).toBeNull();
+    http.expectNone(r => r.url.startsWith('/api/public/paquetes'));
   });
 });

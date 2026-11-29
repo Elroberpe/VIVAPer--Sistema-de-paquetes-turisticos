@@ -23,6 +23,7 @@ const paquete: PaqueteDetallePublicoResponse = {
   ]
 };
 const reserva: ReservaDetalleResponse = {
+  paqueteSubtitulo: null, duracionDias: 3, duracionNoches: 2, fechaRetorno: '2026-12-30', fechaEnvioComprobante: '2026-11-28T10:00:00', servicios: [], itinerario: [],
   id: 51, paqueteNombre: paquete.nombre, paqueteImagen: null, destinoNombre: null, destinoUbicacion: null, fechaSalida: '2026-12-28', cantidadPersonas: 2, precioTotal: 800,
   estadoReserva: 'PENDIENTE', estadoPago: 'EN_REVISION', fechaReserva: '2026-11-28T10:00:00', requiereRevisionManual: false,
   salidaId: 20, precioUnitario: 400, metodoPago: 'YAPE', numeroVersion: 1, fechaVencimientoCorreccion: null,

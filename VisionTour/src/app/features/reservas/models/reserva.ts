@@ -1,4 +1,5 @@
 // Contratos TypeScript compartidos para los módulos de Reservas y Pagos (Sprint 2).
+import type { ItinerarioDiaResponse, ServicioIncluidoResponse } from '../../paquetes/models/paquete-api';
 
 export type EstadoReserva =
   | 'PENDIENTE'
@@ -123,6 +124,13 @@ export interface ReservaResumenResponse {
 export interface ReservaDetalleResponse {
   id: number;
   paqueteNombre: string;
+  paqueteSubtitulo: string | null;
+  duracionDias: number;
+  duracionNoches: number;
+  fechaRetorno: string;
+  fechaEnvioComprobante: string;
+  servicios: ServicioIncluidoResponse[];
+  itinerario: ItinerarioDiaResponse[];
   paqueteImagen: string | null;
   destinoNombre: string | null;
   destinoUbicacion: string | null;
