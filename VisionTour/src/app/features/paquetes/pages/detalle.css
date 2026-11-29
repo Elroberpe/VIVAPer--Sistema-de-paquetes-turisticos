@@ -24,8 +24,6 @@
 .detail-tabs button[aria-selected="true"] { border-bottom-color: var(--color-action); color: var(--color-action-readable); }
 .detail-tabs i { font-size: 18px; }
 .detail-tab-panel[hidden] { display: none; }
-.itinerary { padding: 0; list-style: none; margin: var(--space-md) 0; } .itinerary li { display: flex; gap: 1.2rem; padding-bottom: var(--space-md); position: relative; } .itinerary li > span { z-index: 1; min-width: 32px; height: 32px; background: #fcece5; color: #9e3412; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; } .itinerary li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: 0; left: 15px; border-left: 1px solid #dce2e7; } .itinerary h3 { font-size: 14px; font-weight: 700; padding-top: .35rem; margin-bottom: .5rem; } .itinerary p { font-size: 12px; margin: 0; }
-.included-list { list-style: none; padding: 0; display: grid; gap: .9rem; } .included-list li { display: flex; gap: .65rem; align-items: center; color: #52667b; font-size: 13px; } .included-list i { color: #006e4f; font-size: 17px; }
 .booking-panel { min-width: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); }
 .booking-title { margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border-control); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-subtle); color: var(--color-brand); font-size: var(--type-title-size); line-height: var(--type-title-leading); font-weight: 800; }
 .booking-body { padding: var(--space-lg); }

@@ -20,6 +20,8 @@ import {
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { validarArchivoImagen } from '../../../shared/validators/imagen-archivo';
 import { ImagenPaqueteReserva } from '../components/imagen-paquete-reserva';
+import { ServiciosIncluidos } from '../../paquetes/components/servicios-incluidos';
+import { ItinerarioPaquete } from '../../paquetes/components/itinerario-paquete';
 
 const estadoInicial = {
   cargando: true,
@@ -30,7 +32,7 @@ const estadoInicial = {
 
 @Component({
   selector: 'vp-detalle-reserva',
-  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule, ImagenPaqueteReserva],
+  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule, ImagenPaqueteReserva, ServiciosIncluidos, ItinerarioPaquete],
   templateUrl: './detalle-reserva.html',
   styleUrl: './detalle-reserva.css'
 })

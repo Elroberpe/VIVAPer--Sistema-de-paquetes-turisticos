@@ -138,26 +138,12 @@
         </div>
         <section class="detail-tab-panel" id="detalle-panel-itinerario" role="tabpanel" aria-labelledby="detalle-tab-itinerario" [hidden]="seccion() !== 'itinerario'">
           <h2>Itinerario día a día</h2>
-          <ol class="itinerary">
-            @for (dia of paquete.itinerario; track dia.numeroDia) {
-              <li>
-                <span>{{ dia.numeroDia }}</span>
-                <div>
-                  <h3>Día {{ dia.numeroDia }}</h3>
-                  <p>{{ dia.descripcion }}</p>
-                </div>
-              </li>
-            }
-          </ol>
+          <vp-itinerario-paquete [itinerario]="paquete.itinerario" />
         </section>
 
         <section class="detail-tab-panel" id="detalle-panel-servicios" role="tabpanel" aria-labelledby="detalle-tab-servicios" [hidden]="seccion() !== 'servicios'">
           <h2>Servicios incluidos</h2>
-          <ul class="included-list">
-            @for (servicio of paquete.servicios; track servicio.id) {
-              <li><i class="bi bi-check-circle" aria-hidden="true"></i>{{ servicio.nombre }}</li>
-            }
-          </ul>
+          <vp-servicios-incluidos [servicios]="paquete.servicios" />
         </section>
 
       </div>

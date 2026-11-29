@@ -1,0 +1,9 @@
+@if (servicios().length) {
+  <ul class="services-list">
+    @for (servicio of servicios(); track servicio.id) {
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i><span>{{ servicio.nombre }}</span></li>
+    }
+  </ul>
+} @else {
+  <p class="section-empty">No hay servicios registrados para este paquete.</p>
+}

@@ -9,6 +9,8 @@ import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaqueteDetallePublicoResponse, SalidaProgramadaResponse } from '../models/paquete-api';
+import { ServiciosIncluidos } from '../components/servicios-incluidos';
+import { ItinerarioPaquete } from '../components/itinerario-paquete';
 
 const estadoInicial = {
   cargando: true,
@@ -19,7 +21,7 @@ const estadoInicial = {
 
 @Component({
   selector: 'vp-detalle',
-  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule],
+  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule, ServiciosIncluidos, ItinerarioPaquete],
   templateUrl: './detalle.html',
   styleUrl: './detalle.css'
 })
