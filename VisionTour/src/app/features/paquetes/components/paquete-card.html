@@ -11,9 +11,7 @@
   </div>
   <div class="package-body">
     <h3><a [routerLink]="['/paquetes', paquete().id]" [queryParams]="contexto()">{{ paquete().nombre }}</a></h3>
-    @if (paquete().subtitulo) {
-      <p>{{ paquete().subtitulo }}</p>
-    }
+    <p class="package-subtitle" [attr.aria-hidden]="paquete().subtitulo ? null : 'true'">{{ paquete().subtitulo }}</p>
     <div class="package-duration"><i class="bi bi-calendar2-week" aria-hidden="true"></i><span>{{ paquete().duracionDias }} {{ paquete().duracionDias === 1 ? 'día' : 'días' }} / {{ paquete().duracionNoches }} {{ paquete().duracionNoches === 1 ? 'noche' : 'noches' }}</span></div>
     <div class="package-includes"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerario completo</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Disponibilidad programada</span></div>
     <div class="package-bottom">

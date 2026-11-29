@@ -1,20 +1,20 @@
-:host { display: block; }
-.package-card { border: 1px solid var(--color-border-card); border-radius: var(--radius-card); overflow: hidden; background: var(--color-card); box-shadow: var(--shadow-card); transition: transform .2s ease, box-shadow .2s ease; display: flex; flex-direction: column; }
+:host { display: block; height: 100%; }
+.package-card { border: 1px solid var(--color-border-card); border-radius: var(--radius-card); overflow: hidden; background: var(--color-card); box-shadow: var(--shadow-card); transition: transform .2s ease, box-shadow .2s ease; height: 100%; display: flex; flex-direction: column; }
 .package-card:hover { transform: translateY(var(--card-hover-offset)); box-shadow: var(--shadow-hover); }
-.package-image { position: relative; aspect-ratio: 2 / 1; overflow: hidden; background: var(--color-subtle); }
+.package-image { position: relative; flex-shrink: 0; aspect-ratio: 2 / 1; overflow: hidden; background: var(--color-subtle); }
 .package-image > a { display: block; width: 100%; height: 100%; } .package-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 .sin-imagen-card { display: grid; place-items: center; width: 100%; height: 100%; color: var(--color-text-muted); font-size: 32px; background: var(--color-subtle); }
 .package-card:hover img { transform: scale(1.04); }
 .category-badge { position: absolute; left: var(--space-sm); top: var(--space-sm); display: inline-flex; align-items: center; gap: var(--space-xs); max-width: calc(100% - 16px); padding: .3rem .6rem; border-radius: var(--radius-full); background: var(--color-glass); color: var(--color-brand); font-size: var(--type-label-sm-size); font-weight: 700; pointer-events: none; }
 .category-badge > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-badge i { flex-shrink: 0; }
-.package-body { padding: var(--space-md); display: flex; flex-direction: column; }
+.package-body { padding: var(--space-md); flex: 1; display: flex; flex-direction: column; }
 h3 { font-size: var(--type-body-size); line-height: var(--type-body-leading); font-weight: 700; letter-spacing: var(--type-title-tracking); margin: 0 0 var(--space-xs); overflow-wrap: anywhere; } h3 a { color: var(--color-brand); text-decoration: none; } h3 a:hover { text-decoration: underline; }
-p { font-size: var(--type-label-sm-size); color: var(--color-text-muted); line-height: 1.5; margin-bottom: var(--space-sm); overflow-wrap: anywhere; }
+.package-subtitle { min-height: 1.5em; font-size: var(--type-label-sm-size); color: var(--color-text-muted); line-height: 1.5; margin: 0 0 var(--space-sm); overflow-wrap: anywhere; }
 .package-duration { display: flex; align-items: center; gap: var(--space-sm); margin-block: var(--space-xs) var(--space-sm); color: var(--color-brand); font-size: var(--type-label-sm-size); font-weight: 600; }
 .package-duration i { color: var(--color-action-readable); }
-.package-includes { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); color: var(--color-text-muted); font-size: 10px; } .package-includes i { margin-right: .25rem; }
-.package-bottom { border-top: 1px solid var(--color-border-subtle); padding-top: var(--space-sm); margin-top: var(--space-sm); display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
+.package-includes { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding-bottom: var(--space-sm); color: var(--color-text-muted); font-size: 10px; } .package-includes i { margin-right: .25rem; }
+.package-bottom { border-top: 1px solid var(--color-border-subtle); padding-top: var(--space-sm); margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
 .package-bottom small { display: block; font-size: var(--type-label-sm-size); color: var(--color-text-muted); } .package-bottom strong { display: block; font-size: 23px; line-height: 1.2; font-weight: 800; letter-spacing: -.7px; font-variant-numeric: tabular-nums; } .package-bottom span { display: block; font-size: var(--type-label-sm-size); color: var(--color-text-muted); }
 .card-arrow { width: 40px; height: 40px; display: grid; place-items: center; background: #fff0e9; color: #9f3513; border-radius: .75rem; text-decoration: none; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .package-card, .package-image img { transition: none; } .package-card:hover, .package-card:hover img { transform: none; } }
