@@ -6,7 +6,6 @@ import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaquetePublicoFiltroRequest, PaquetesPaginaResponse } from '../models/paquete-api';
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
 import { PaqueteCard } from '../components/paquete-card';
-import { FavoritosService } from '../../../core/services/favoritos.service';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 
 const tamanoPagina = 9;
@@ -19,22 +18,19 @@ export class Catalogo {
   private readonly router = inject(Router);
   private readonly repo = inject(PaquetesRepository);
   private readonly destinosRepo = inject(DestinosRepository);
-  private readonly favoritos = inject(FavoritosService);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
   readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   // Carga los destinos activos públicos desde /api/public/destinos.
   readonly destinos = toSignal(this.destinosRepo.listarPublicos().pipe(catchError(() => of([]))), { initialValue: [] });
   readonly filtros = computed<PaquetePublicoFiltroRequest>(() => this.leerFiltros(this.parametros()));
-  readonly soloFavoritos = computed(() => this.parametros().get('favoritos') === '1');
   readonly contexto = computed(() => {
     const f = this.filtros();
     return {
       buscar: f.buscar,
       destinoId: f.destinoId,
       precioMin: f.precioMin,
-      precioMax: f.precioMax,
-      favoritos: this.soloFavoritos() ? '1' : undefined
+      precioMax: f.precioMax
     };
   });
 
@@ -49,7 +45,7 @@ export class Catalogo {
     ))
   ), { initialValue: estadoInicial });
 
-  readonly resultados = computed(() => this.estado().datos.content.filter(p => !this.soloFavoritos() || this.favoritos.ids().includes(String(p.id))));
+  readonly resultados = computed(() => this.estado().datos.content);
   readonly inicio = computed(() => this.estado().datos.content.length ? this.estado().datos.page * this.estado().datos.size + 1 : 0);
   readonly fin = computed(() => this.inicio() ? this.inicio() + this.estado().datos.content.length - 1 : 0);
 

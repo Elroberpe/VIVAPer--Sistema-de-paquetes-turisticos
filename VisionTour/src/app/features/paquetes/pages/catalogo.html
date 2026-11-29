@@ -1,7 +1,7 @@
 <section class="page-container catalog-page">
   <nav class="breadcrumb-nav" aria-label="Ruta de navegación"><a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span aria-current="page">Experiencias</span></nav>
   <span class="eyebrow">TU PRÓXIMA HISTORIA EMPIEZA AQUÍ</span>
-  <h1 class="page-heading">{{ soloFavoritos() ? 'Esos viajes que te guardaste.' : 'El Perú, a tu manera.' }}</h1>
+  <h1 class="page-heading">El Perú, a tu manera.</h1>
   <p class="page-description">Encuentra una escapada que se parezca a ti. Explora, compara precios y consulta la disponibilidad.</p>
 
   <div class="catalog-layout">
@@ -40,7 +40,7 @@
       } @else if (estado().error) {
         <div class="empty-state" role="alert"><i class="bi bi-wifi-off" aria-hidden="true"></i><h2>No pudimos cargar las experiencias.</h2><p>{{ estado().error }}</p><button class="btn btn-primary" type="button" (click)="reintentar()">Reintentar</button></div>
       } @else if (resultados().length === 0) {
-        <div class="empty-state"><i class="bi bi-binoculars" aria-hidden="true"></i><h2>Ampliemos un poco el horizonte.</h2><p>{{ soloFavoritos() ? 'Guarda experiencias con el corazón de cada tarjeta en esta página o limpia los filtros.' : 'No encontramos experiencias con esta combinación. Prueba con otro destino o presupuesto.' }}</p><button type="button" class="btn btn-primary" (click)="limpiar()">Explorar todas las experiencias</button></div>
+        <div class="empty-state"><i class="bi bi-binoculars" aria-hidden="true"></i><h2>Ampliemos un poco el horizonte.</h2><p>No encontramos experiencias con esta combinación. Prueba con otro destino o presupuesto.</p><button type="button" class="btn btn-primary" (click)="limpiar()">Explorar todas las experiencias</button></div>
       } @else {
         <div class="row g-4">
           @for (paquete of resultados(); track paquete.id) {

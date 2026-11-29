@@ -8,9 +8,6 @@
       }
     </a>
     <span class="category-badge"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i><span>{{ paquete().destino }}</span></span>
-    <button type="button" class="favorite-button" [attr.aria-label]="(favoritos.ids().includes('' + paquete().id) ? 'Quitar de favoritos: ' : 'Guardar en favoritos: ') + paquete().nombre" [attr.aria-pressed]="favoritos.ids().includes('' + paquete().id)" (click)="favoritos.alternar('' + paquete().id)">
-      <i class="bi" [class.bi-heart]="!favoritos.ids().includes('' + paquete().id)" [class.bi-heart-fill]="favoritos.ids().includes('' + paquete().id)" aria-hidden="true"></i>
-    </button>
   </div>
   <div class="package-body">
     <h3><a [routerLink]="['/paquetes', paquete().id]" [queryParams]="contexto()">{{ paquete().nombre }}</a></h3>

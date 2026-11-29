@@ -104,7 +104,7 @@ describe('Módulo público de Paquetes y Reserva', () => {
   });
 
   it('consulta catálogo público con filtros y paginación real sin enviar JWT', async () => {
-    harness = await RouterTestingHarness.create('/paquetes?buscar=machu&destinoId=1&precioMin=200&precioMax=900&pagina=2');
+    harness = await RouterTestingHarness.create('/paquetes?buscar=machu&destinoId=1&precioMin=200&precioMax=900&pagina=2&favoritos=1');
     const reqDestinos = http.match('/api/public/destinos');
     reqDestinos.forEach(r => r.flush([{ idDestino: 1, nombre: 'Cusco', ubicacion: 'Cusco', subtitulo: 'Andes', descripcion: 'D', imagenUrl: null, estado: true }]));
 
@@ -120,6 +120,9 @@ describe('Módulo público de Paquetes y Reserva', () => {
 
     const comp = harness.routeDebugElement!.query(By.directive(Catalogo)).componentInstance as Catalogo;
     expect(comp.resultados()).toHaveLength(1);
+    expect(reqPaquetes.request.params.has('favoritos')).toBe(false);
+    expect(harness.routeNativeElement!.querySelector('.favorite-button')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('El Perú, a tu manera.');
     expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
   });
 

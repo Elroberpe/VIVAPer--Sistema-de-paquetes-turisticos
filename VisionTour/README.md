@@ -25,7 +25,6 @@ El resultado de producción queda en `dist/vivaperu/browser`. El hosting de una 
 - Inicio responsive, navegación móvil y pie de página.
 - Buscador por destino, fecha opcional y cantidad de viajeros.
 - Destinos, catálogo, categorías, presupuesto, duración y orden por precio.
-- Favoritos en memoria durante la navegación; se reinician al recargar.
 - Detalle, itinerario, incluidos y consulta de salidas e importe de prueba.
 - Estados de carga, vacío, error, paquete desconocido y página 404.
 - Contrato de repositorio inyectable con implementación mock; componentes sin dependencia de archivos de datos.
