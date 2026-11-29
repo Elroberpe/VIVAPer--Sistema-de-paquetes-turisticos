@@ -1,7 +1,7 @@
 .catalog-page { padding-block: 2rem 4rem; }
 .catalog-layout { display: grid; grid-template-columns: 245px 1fr; gap: 2rem; align-items: start; margin-top: var(--space-lg); }
 .filters { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); overflow: hidden; background: var(--color-card); }
-.filters-heading { padding: var(--space-md); border-bottom: 1px solid var(--color-border-subtle); background: var(--color-subtle); }
+.filters-heading { padding: var(--space-md); border-bottom: 1px solid var(--color-border-subtle); }
 .filters-heading h2 { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-brand); font-size: 13px; font-weight: 700; margin: 0; }
 .filters form { padding: var(--space-md); }
 .filter-actions { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--color-border-subtle); } .filter-actions .btn { width: 100%; font-size: var(--type-label-sm-size); }
