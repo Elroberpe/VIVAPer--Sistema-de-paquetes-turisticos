@@ -1,8 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, catchError, combineLatest, debounceTime, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaquetePublicoFiltroRequest, PaquetesPaginaResponse } from '../models/paquete-api';
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
@@ -14,7 +13,7 @@ const tamanoPagina = 9;
 const paginaVacia: PaquetesPaginaResponse = { content: [], page: 0, size: tamanoPagina, totalElements: 0, totalPages: 0 };
 const estadoInicial = { cargando: true, error: '', datos: paginaVacia };
 
-@Component({ selector: 'vp-catalogo', imports: [ReactiveFormsModule, RouterLink, PaqueteCard], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
+@Component({ selector: 'vp-catalogo', imports: [RouterLink, PaqueteCard], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
 export class Catalogo {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -23,7 +22,6 @@ export class Catalogo {
   private readonly favoritos = inject(FavoritosService);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
-  readonly buscarControl = new FormControl('', { nonNullable: true });
   readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   // Carga los destinos activos públicos desde /api/public/destinos.
   readonly destinos = toSignal(this.destinosRepo.listarPublicos().pipe(catchError(() => of([]))), { initialValue: [] });
@@ -54,18 +52,6 @@ export class Catalogo {
   readonly resultados = computed(() => this.estado().datos.content.filter(p => !this.soloFavoritos() || this.favoritos.ids().includes(String(p.id))));
   readonly inicio = computed(() => this.estado().datos.content.length ? this.estado().datos.page * this.estado().datos.size + 1 : 0);
   readonly fin = computed(() => this.inicio() ? this.inicio() + this.estado().datos.content.length - 1 : 0);
-
-  constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      this.buscarControl.setValue(params.get('buscar')?.slice(0, 150) ?? '', { emitEvent: false });
-    });
-    this.buscarControl.valueChanges.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed()).subscribe(valor => {
-      const buscar = valor.trim().slice(0, 150);
-      if (buscar !== (this.leerFiltros(this.route.snapshot.queryParamMap).buscar ?? '')) {
-        this.actualizar('buscar', buscar);
-      }
-    });
-  }
 
   private leerFiltros(p: ParamMap): PaquetePublicoFiltroRequest {
     const pagina = Number(p.get('pagina') ?? 1);

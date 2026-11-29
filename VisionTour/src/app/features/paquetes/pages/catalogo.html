@@ -8,10 +8,6 @@
     <aside class="filters" aria-label="Filtros de experiencias">
       <div class="filters-heading"><h2>Afina tu aventura</h2><button type="button" (click)="limpiar()">Limpiar</button></div>
       <div class="filter-field">
-        <label class="form-label" for="filtro-buscar">Nombre o palabra clave</label>
-        <input class="form-control" id="filtro-buscar" type="search" maxlength="150" placeholder="Buscar experiencia…" [formControl]="buscarControl">
-      </div>
-      <div class="filter-field">
         <label class="form-label" for="filtro-destino">Destino</label>
         <select class="form-select" id="filtro-destino" [value]="filtros().destinoId ?? ''" (change)="actualizar('destinoId', $any($event.target).value)">
           <option value="">Todo el Perú</option>
@@ -28,10 +24,6 @@
         <label class="form-label" for="filtro-precio-max">Precio máximo (S/)</label>
         <input class="form-control" id="filtro-precio-max" type="number" min="0" step="10" placeholder="Sin límite" [value]="filtros().precioMax ?? ''" (change)="actualizar('precioMax', $any($event.target).value)">
       </div>
-      <label class="favorites-filter">
-        <input class="form-check-input" type="checkbox" [checked]="soloFavoritos()" (change)="actualizar('favoritos', $any($event.target).checked ? '1' : '')">
-        Solo mis favoritos
-      </label>
       <div class="filter-note"><i class="bi bi-compass" aria-hidden="true"></i><p>Un buen viaje empieza<br>con un poco de curiosidad.</p></div>
     </aside>
 
