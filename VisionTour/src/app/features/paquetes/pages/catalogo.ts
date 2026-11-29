@@ -7,7 +7,6 @@ import { PaquetesRepository } from '../data-access/paquetes.repository';
 import { PaquetePublicoFiltroRequest, PaquetesPaginaResponse } from '../models/paquete-api';
 import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
 import { PaqueteCard } from '../components/paquete-card';
-import { Buscador } from '../components/buscador';
 import { FavoritosService } from '../../../core/services/favoritos.service';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 
@@ -15,7 +14,7 @@ const tamanoPagina = 9;
 const paginaVacia: PaquetesPaginaResponse = { content: [], page: 0, size: tamanoPagina, totalElements: 0, totalPages: 0 };
 const estadoInicial = { cargando: true, error: '', datos: paginaVacia };
 
-@Component({ selector: 'vp-catalogo', imports: [ReactiveFormsModule, RouterLink, Buscador, PaqueteCard], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
+@Component({ selector: 'vp-catalogo', imports: [ReactiveFormsModule, RouterLink, PaqueteCard], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
 export class Catalogo {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
