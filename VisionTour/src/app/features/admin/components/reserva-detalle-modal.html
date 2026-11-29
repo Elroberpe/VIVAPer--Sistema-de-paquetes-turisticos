@@ -17,40 +17,18 @@
         <div class="save-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ mensajeAccion() }}</div>
       }
 
-      @if (d.requiereRevisionManual) {
+      @if (d.detalleAdministrativo?.motivoRetencion) {
         <div class="manual-banner" role="status">
           <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
-          <div>
-            <strong>Requiere revisión manual</strong>
-            @if (d.detalleAdministrativo?.motivoRetencion) {
-              <p class="mb-0">Motivo de retención: {{ d.detalleAdministrativo!.motivoRetencion }}</p>
-            }
-          </div>
+          <div><strong>Motivo de retención</strong><p class="mb-0">{{ d.detalleAdministrativo!.motivoRetencion }}</p></div>
         </div>
       }
-
-      <div class="admin-booking-grid">
-        <div>
-          <dl class="provider-details">
-            <div><dt>Estado reserva</dt><dd><span class="status-pill" [class]="claseReserva(d.estadoReserva)">{{ etiquetasReserva[d.estadoReserva] }}</span></dd></div>
-            <div><dt>Estado pago</dt><dd><span class="status-pill" [class]="clasePago(d.estadoPago)">{{ etiquetasPago[d.estadoPago] }}</span></dd></div>
-            <div><dt>Disponibilidad</dt><dd>{{ d.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }} (ID {{ d.salidaId }})</dd></div>
-            <div><dt>Personas</dt><dd>{{ d.cantidadPersonas }}</dd></div>
-            <div><dt>Precio unitario</dt><dd>{{ d.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
-            <div><dt>Total congelado</dt><dd><strong>{{ d.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
-            <div><dt>Método actual</dt><dd>{{ etiquetasMetodo[d.metodoPago] }} (v{{ d.numeroVersion }})</dd></div>
-            <div><dt>Fecha reserva</dt><dd>{{ d.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-            @if (d.fechaVencimientoCorreccion) {
-              <div><dt>Plazo corrección</dt><dd>{{ d.fechaVencimientoCorreccion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-            }
-            @if (d.resultadoCierre) {
-              <div><dt>Resultado cierre</dt><dd>{{ etiquetasCierre[d.resultadoCierre] }}</dd></div>
-            }
-            @if (d.motivoObservacion) {
-              <div class="field-wide"><dt>Observación pública</dt><dd>{{ d.motivoObservacion }}</dd></div>
-            }
-          </dl>
-
+      <vp-reserva-detalle-contenido [reserva]="d" [comprobanteUrl]="comprobanteUrl()" [cargandoComprobante]="cargandoComprobante()" [errorCargaComprobante]="errorComprobante()" [numeroVersion]="versionMostrada()" [comprobanteExpandido]="true">
+        <div reserva-encabezado class="admin-detail-heading">
+          <h3>Detalle de reserva</h3>
+          <p>Disponibilidad #{{ d.salidaId }}</p>
+        </div>
+        <div reserva-historial class="admin-history">
           @if (d.detalleAdministrativo; as admin) {
             <section class="detail-section">
               <h3>Historial de comprobantes</h3>
@@ -84,29 +62,19 @@
               </section>
             }
           }
-        </div>
 
-        <div class="receipt-column">
-          <div class="receipt-header">
-            <h3>Comprobante (v{{ versionMostrada() }})</h3>
-            @if ((d.detalleAdministrativo?.historialPago?.versiones?.length ?? 0) > 1) {
-              <div class="d-flex gap-1">
-                @for (v of d.detalleAdministrativo!.historialPago.versiones; track v.numeroVersion) {
-                  <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="versionMostrada() === v.numeroVersion" (click)="cargarComprobante(d.id, v.numeroVersion)">v{{ v.numeroVersion }}</button>
-                }
-              </div>
-            }
-          </div>
-          @if (cargandoComprobante()) {
-            <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando imagen…</div>
-          } @else if (errorComprobante()) {
-            <p class="field-error" role="alert">{{ errorComprobante() }}</p>
-          } @else if (comprobanteUrl()) {
-            <img class="receipt-image" [src]="comprobanteUrl()" [alt]="'Comprobante v' + versionMostrada() + ' de reserva #' + d.id">
+        </div>
+        <div reserva-comprobante-controles class="receipt-version-controls">
+          @if ((d.detalleAdministrativo?.historialPago?.versiones?.length ?? 0) > 1) {
+            <span>Versión del comprobante</span>
+            <div class="d-flex flex-wrap gap-1">
+              @for (v of d.detalleAdministrativo!.historialPago.versiones; track v.numeroVersion) {
+                <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="versionMostrada() === v.numeroVersion" (click)="cargarComprobante(d.id, v.numeroVersion)">v{{ v.numeroVersion }}</button>
+              }
+            </div>
           }
         </div>
-      </div>
-
+      </vp-reserva-detalle-contenido>
       @if (puedeAprobar() || puedeObservar() || puedeRetener() || puedeResolver()) {
         <section class="detail-section actions-panel">
           <div class="action-tabs" role="tablist" aria-label="Acciones administrativas sobre la reserva">

@@ -186,4 +186,72 @@ describe('Panel Admin — Reservas y Pagos', () => {
     http.expectOne('/api/reservas/51').flush({ ...detalleRetenida, estadoReserva: 'CANCELADA', resultadoCierre: 'SIN_ABONO', requiereRevisionManual: false });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['img']));
   });
+
+  it('muestra el detalle compartido y permite revisar versiones sin aprobar una versión antigua', async () => {
+    const detalleConHistorial: ReservaDetalleResponse = {
+      ...detallePendiente,
+      numeroVersion: 2,
+      metodoPago: 'PLIN',
+      fechaEnvioComprobante: '2026-12-26T10:00:00',
+      servicios: [{ id: 1, nombre: 'Transporte' }],
+      itinerario: [{ numeroDia: 1, descripcion: 'Traslado al hotel' }],
+      detalleAdministrativo: {
+        motivoRetencion: null,
+        decisiones: [],
+        historialPago: {
+          movimiento: null,
+          versiones: [
+            { numeroVersion: 1, metodoPago: 'YAPE', estado: 'RECHAZADO', fechaEnvio: '2026-12-25T09:00:00', revisadoPor: 1, fechaRevision: '2026-12-25T10:00:00', motivoRechazo: 'Ilegible' },
+            { numeroVersion: 2, metodoPago: 'PLIN', estado: 'EN_REVISION', fechaEnvio: '2026-12-26T10:00:00', revisadoPor: null, fechaRevision: null, motivoRechazo: null }
+          ]
+        }
+      }
+    };
+    await abrir();
+    const modal = vista.detalleModal();
+    modal.abrir(51);
+    http.expectOne('/api/reservas/51').flush(detalleConHistorial);
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '2').flush(new Blob(['v2']));
+    await renderizar();
+    const dialog = modal.dialog().nativeElement;
+    expect(dialog.querySelector('.services-list')?.textContent).toContain('Transporte');
+    expect(dialog.querySelector('.itinerary-list')?.textContent).toContain('Traslado al hotel');
+    expect(dialog.querySelector('.resubmit-box')).toBeNull();
+    expect(dialog.textContent).toContain('Historial de comprobantes');
+    const versionAnterior = Array.from(dialog.querySelectorAll<HTMLButtonElement>('.receipt-version-controls button')).find(button => button.textContent?.trim() === 'v1')!;
+    versionAnterior.click();
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '1').flush(new Blob(['v1']));
+    await renderizar();
+    const datosPago = dialog.querySelector('.receipt-viewer')!.closest('article')!.querySelector('dl')!.textContent;
+    expect(datosPago).toContain('Yape'); expect(datosPago).toContain('Rechazado'); expect(datosPago).toContain('25/12/2026 09:00');
+    expect(dialog.querySelector('.receipt-preview')?.getAttribute('alt')).toContain('versión 1');
+    expect(modal.detalle()?.numeroVersion).toBe(2);
+    modal.aprobarForm.patchValue({ referenciaOperacion: '009821', importeVerificado: 800 });
+    const aprobar = modal.ejecutarAprobar();
+    const peticion = http.expectOne('/api/reservas/51/aprobar');
+    expect(peticion.request.body.numeroVersion).toBe(2);
+    peticion.flush({}); await aprobar;
+    http.expectOne(r => r.url === '/api/reservas').flush(paginaReservas);
+    http.expectOne('/api/reservas/51').flush({ ...detalleConHistorial, estadoReserva: 'CONFIRMADA', estadoPago: 'APROBADO' });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['v2']));
+  });
+
+  it('carga la imagen con JWT y libera la imagen y el comprobante al cerrar el modal', async () => {
+    const crearUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:recibo').mockReturnValueOnce('blob:paquete');
+    const revocarUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    await abrir();
+    const modal = vista.detalleModal();
+    modal.abrir(51);
+    http.expectOne('/api/reservas/51').flush({ ...detallePendiente, paqueteImagen: '/api/paquetes/10/imagen' });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+    const imagen = http.expectOne('/api/paquetes/10/imagen');
+    expect(imagen.request.headers.get('Authorization')).toBe('Bearer jwt-admin');
+    imagen.flush(new Blob(['paquete'])); await renderizar();
+    expect(crearUrl).toHaveBeenCalledTimes(2);
+    modal.cerrar(); await renderizar();
+    expect(modal.dialog().nativeElement.open).toBe(false);
+    expect(revocarUrl).toHaveBeenCalledWith('blob:recibo');
+    expect(revocarUrl).toHaveBeenCalledWith('blob:paquete');
+  });
 });

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, firstValueFrom } from 'rxjs';
@@ -8,23 +8,20 @@ import { mensajeErrorApi } from '../../../core/http/api-error';
 import { ReservasRepository } from '../../reservas/data-access/reservas.repository';
 import { PagosRepository } from '../../reservas/data-access/pagos.repository';
 import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../reservas/models/reserva';
+import { ReservaDetalleContenido } from '../../reservas/components/reserva-detalle-contenido';
 import {
   ETIQUETAS_ACCION_RESERVA,
   ETIQUETAS_ESTADO_COMPROBANTE,
-  ETIQUETAS_ESTADO_PAGO,
-  ETIQUETAS_ESTADO_RESERVA,
   ETIQUETAS_METODO_PAGO,
-  ETIQUETAS_RESULTADO_CIERRE,
   OPCIONES_CUENTA_RECEPTORA,
-  claseEstadoPago,
-  claseEstadoReserva
+  claseEstadoPago
 } from '../../reservas/models/reserva-presentacion';
 
 type PestanaAccion = 'aprobar' | 'observar' | 'retener' | 'resolver';
 
 @Component({
   selector: 'vp-reserva-detalle-modal',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule],
+  imports: [DatePipe, ReactiveFormsModule, ReservaDetalleContenido],
   templateUrl: './reserva-detalle-modal.html',
   styleUrls: ['../pages/gestion.css', '../pages/reservas/reservas.css']
 })
@@ -42,14 +39,10 @@ export class ReservaDetalleModal {
   readonly actualizado = output<void>();
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
 
-  readonly etiquetasReserva = ETIQUETAS_ESTADO_RESERVA;
-  readonly etiquetasPago = ETIQUETAS_ESTADO_PAGO;
   readonly etiquetasComprobante = ETIQUETAS_ESTADO_COMPROBANTE;
   readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
   readonly etiquetasAccion = ETIQUETAS_ACCION_RESERVA;
-  readonly etiquetasCierre = ETIQUETAS_RESULTADO_CIERRE;
   readonly cuentasReceptoras = OPCIONES_CUENTA_RECEPTORA;
-  readonly claseReserva = claseEstadoReserva;
   readonly clasePago = claseEstadoPago;
 
   readonly detalle = signal<ReservaDetalleResponse | null>(null);
@@ -305,6 +298,7 @@ export class ReservaDetalleModal {
     this.consulta?.unsubscribe();
     this.consultaImagen?.unsubscribe();
     this.limpiarComprobante();
+    this.detalle.set(null);
     this.dialog().nativeElement.close();
   }
 

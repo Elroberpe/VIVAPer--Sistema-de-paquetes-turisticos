@@ -1,0 +1,100 @@
+@let r = reserva();
+<div class="detail-header">
+  <ng-content select="[reserva-encabezado]" />
+  <div class="detail-badges">
+    <div class="reservation-reference"><strong>Reserva #{{ r.id }}</strong><small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small></div>
+    <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
+    <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+  </div>
+</div>
+
+<ng-content select="[reserva-avisos]" />
+@if (r.motivoObservacion) {
+  <div class="alert-observacion" role="status">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+      <strong>Observación sobre el comprobante</strong>
+      <p>{{ r.motivoObservacion }}</p>
+      @if (r.fechaVencimientoCorreccion) {
+        <small>Plazo efectivo para reenviar comprobante: <strong>{{ r.fechaVencimientoCorreccion | date:'dd/MM/yyyy HH:mm' }}</strong></small>
+      }
+    </div>
+  </div>
+}
+
+@if (r.resultadoCierre) {
+  <div class="alert-cierre" role="status">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <span>Resultado de cierre: <strong>{{ etiquetasCierre[r.resultadoCierre] }}</strong></span>
+  </div>
+}
+
+@if (r.requiereRevisionManual) {
+  <div class="alert-manual" role="status">
+    <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+    <span>Esta reserva requiere revisión manual por el equipo administrativo.</span>
+  </div>
+}
+
+<div class="detail-grid">
+  <div class="detail-column">
+    <article class="detail-card package-overview">
+      <vp-imagen-paquete-reserva class="package-image" [ruta]="r.paqueteImagen" />
+      <div>
+        <h2>{{ r.paqueteNombre }}</h2>
+        @if (r.paqueteSubtitulo) { <p class="package-subtitle">{{ r.paqueteSubtitulo }}</p> }
+        <div class="package-meta">
+          @if (r.destinoNombre || r.destinoUbicacion) {
+            <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ r.destinoNombre }}@if (r.destinoNombre && r.destinoUbicacion && r.destinoNombre !== r.destinoUbicacion) { · }@if (r.destinoUbicacion !== r.destinoNombre) { {{ r.destinoUbicacion }} }</span>
+          }
+          <span><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ r.duracionDias }} {{ r.duracionDias === 1 ? 'día' : 'días' }} / {{ r.duracionNoches }} {{ r.duracionNoches === 1 ? 'noche' : 'noches' }}</span>
+          <span><i class="bi bi-people" aria-hidden="true"></i> {{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+        </div>
+      </div>
+    </article>
+    <vp-servicios-incluidos [servicios]="r.servicios" />
+    <vp-itinerario-paquete [itinerario]="r.itinerario" />
+    <ng-content select="[reserva-historial]" />
+  </div>
+  <div class="detail-column">
+    <article class="detail-card">
+      <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> Datos del viaje</h2>
+      <dl class="summary-list">
+        <div><dt>Inicio</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+        <div><dt>Fin</dt><dd>{{ r.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+        <div><dt>Cantidad de personas</dt><dd>{{ r.cantidadPersonas }}</dd></div>
+      </dl>
+    </article>
+    <article class="detail-card">
+      <h2><i class="bi bi-credit-card" aria-hidden="true"></i> Resumen de pago</h2>
+      <dl class="summary-list">
+        <div><dt>Precio por persona</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
+        <div class="payment-total"><dt>Total de la reserva</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
+      </dl>
+    </article>
+    <article class="detail-card">
+      <h2><i class="bi bi-receipt" aria-hidden="true"></i> Pago</h2>
+      <dl class="summary-list">
+        <div><dt>Método de pago</dt><dd>{{ etiquetasMetodo[comprobanteMostrado()?.metodoPago ?? r.metodoPago] }}</dd></div>
+        <div><dt>Estado</dt><dd><span class="status-badge" [class]="clasePago(comprobanteMostrado()?.estado ?? r.estadoPago)">{{ etiquetasPago[comprobanteMostrado()?.estado ?? r.estadoPago] }}</span></dd></div>
+        <div><dt>Comprobante</dt><dd>Versión {{ versionMostrada() }} @if (versionMostrada() === r.numeroVersion && r.reenvioUtilizado) { (reenvío utilizado) }</dd></div>
+        <div><dt>Fecha de envío</dt><dd>{{ (comprobanteMostrado()?.fechaEnvio ?? r.fechaEnvioComprobante) | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+      </dl>
+
+      <ng-content select="[reserva-comprobante-controles]" />
+      <details class="receipt-viewer" [open]="comprobanteExpandido()">
+        <summary><i class="bi bi-image" aria-hidden="true"></i> Ver comprobante</summary>
+        @if (cargandoComprobante()) {
+          <p role="status">Cargando imagen…</p>
+        } @else if (errorCargaComprobante()) {
+          <p class="field-error" role="alert">{{ errorCargaComprobante() }}</p>
+        } @else if (comprobanteUrl()) {
+          <img class="receipt-preview" [src]="comprobanteUrl()" [alt]="'Comprobante versión ' + versionMostrada() + ' de la reserva #' + r.id">
+        }
+      </details>
+      <ng-content select="[reserva-pago-acciones]" />
+    </article>
+
+  </div>
+</div>
+

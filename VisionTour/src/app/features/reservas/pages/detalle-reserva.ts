@@ -1,5 +1,4 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -8,20 +7,10 @@ import { BehaviorSubject, catchError, combineLatest, firstValueFrom, map, of, st
 import { ReservasRepository } from '../data-access/reservas.repository';
 import { PagosRepository } from '../data-access/pagos.repository';
 import { MetodoPago, ReservaDetalleResponse } from '../models/reserva';
-import {
-  ETIQUETAS_ESTADO_PAGO,
-  ETIQUETAS_ESTADO_RESERVA,
-  ETIQUETAS_METODO_PAGO,
-  ETIQUETAS_RESULTADO_CIERRE,
-  OPCIONES_METODO_PAGO,
-  claseEstadoPago,
-  claseEstadoReserva
-} from '../models/reserva-presentacion';
+import { OPCIONES_METODO_PAGO } from '../models/reserva-presentacion';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { validarArchivoImagen } from '../../../shared/validators/imagen-archivo';
-import { ImagenPaqueteReserva } from '../components/imagen-paquete-reserva';
-import { ServiciosIncluidos } from '../../paquetes/components/servicios-incluidos';
-import { ItinerarioPaquete } from '../../paquetes/components/itinerario-paquete';
+import { ReservaDetalleContenido } from '../components/reserva-detalle-contenido';
 
 const estadoInicial = {
   cargando: true,
@@ -32,7 +21,7 @@ const estadoInicial = {
 
 @Component({
   selector: 'vp-detalle-reserva',
-  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule, ImagenPaqueteReserva, ServiciosIncluidos, ItinerarioPaquete],
+  imports: [RouterLink, ReactiveFormsModule, ReservaDetalleContenido],
   templateUrl: './detalle-reserva.html',
   styleUrl: './detalle-reserva.css'
 })
@@ -43,13 +32,7 @@ export class DetalleReserva {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
-  readonly etiquetasReserva = ETIQUETAS_ESTADO_RESERVA;
-  readonly etiquetasPago = ETIQUETAS_ESTADO_PAGO;
-  readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
-  readonly etiquetasCierre = ETIQUETAS_RESULTADO_CIERRE;
   readonly metodosPago = OPCIONES_METODO_PAGO;
-  readonly claseReserva = claseEstadoReserva;
-  readonly clasePago = claseEstadoPago;
 
   readonly comprobanteUrl = signal<string | null>(null);
   readonly cargandoComprobante = signal(false);
