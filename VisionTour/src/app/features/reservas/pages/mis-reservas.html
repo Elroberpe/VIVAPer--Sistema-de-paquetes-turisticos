@@ -30,10 +30,22 @@
       @for (reserva of fuente().datos.content; track reserva.id) {
         <article class="booking-card">
           <div class="booking-main">
-            <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
-            <div class="booking-meta">
-              <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
-              <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+            <vp-imagen-paquete-reserva class="booking-image" [ruta]="reserva.paqueteImagen" />
+            <div class="booking-description">
+              <h2><a [routerLink]="['/mis-reservas', reserva.id]">{{ reserva.paqueteNombre }}</a></h2>
+              <div class="booking-meta">
+                @if (reserva.destinoNombre || reserva.destinoUbicacion) {
+                  <span>
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                    <span class="booking-destination">
+                      @if (reserva.destinoNombre) { <strong>{{ reserva.destinoNombre }}</strong> }
+                      @if (reserva.destinoUbicacion && reserva.destinoUbicacion !== reserva.destinoNombre) { <span>{{ reserva.destinoUbicacion }}</span> }
+                    </span>
+                  </span>
+                }
+                <span><i class="bi bi-calendar-event" aria-hidden="true"></i> Disponibilidad: {{ reserva.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</span>
+                <span><i class="bi bi-people" aria-hidden="true"></i> {{ reserva.cantidadPersonas }} {{ reserva.cantidadPersonas === 1 ? 'persona' : 'personas' }}</span>
+              </div>
             </div>
           </div>
           <div class="booking-status">

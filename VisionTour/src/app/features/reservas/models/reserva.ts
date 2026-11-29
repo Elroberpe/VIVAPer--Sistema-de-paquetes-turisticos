@@ -108,6 +108,9 @@ export interface DetalleAdministrativoResponse {
 export interface ReservaResumenResponse {
   id: number;
   paqueteNombre: string;
+  paqueteImagen: string | null;
+  destinoNombre: string | null;
+  destinoUbicacion: string | null;
   fechaSalida: string;
   cantidadPersonas: number;
   precioTotal: number;
@@ -120,6 +123,9 @@ export interface ReservaResumenResponse {
 export interface ReservaDetalleResponse {
   id: number;
   paqueteNombre: string;
+  paqueteImagen: string | null;
+  destinoNombre: string | null;
+  destinoUbicacion: string | null;
   fechaSalida: string;
   cantidadPersonas: number;
   precioTotal: number;

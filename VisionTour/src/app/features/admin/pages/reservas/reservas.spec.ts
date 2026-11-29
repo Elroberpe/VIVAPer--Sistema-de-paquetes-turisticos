@@ -15,7 +15,7 @@ const paginaReservas: ReservasPaginaResponse = {
   content: [
     {
       id: 51,
-      paqueteNombre: 'Machu Picchu Clásico',
+      paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: null, destinoNombre: null, destinoUbicacion: null,
       fechaSalida: '2026-12-28',
       cantidadPersonas: 2,
       precioTotal: 800,
@@ -33,7 +33,7 @@ const paginaReservas: ReservasPaginaResponse = {
 
 const detallePendiente: ReservaDetalleResponse = {
   id: 51,
-  paqueteNombre: 'Machu Picchu Clásico',
+  paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: null, destinoNombre: null, destinoUbicacion: null,
   fechaSalida: '2026-12-28',
   cantidadPersonas: 2,
   precioTotal: 800,

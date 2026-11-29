@@ -14,7 +14,7 @@ import { DetalleReserva } from './detalle-reserva';
 
 const detalleObservado: ReservaDetalleResponse = {
   id: 51,
-  paqueteNombre: 'Machu Picchu Clásico',
+  paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: null, destinoNombre: null, destinoUbicacion: null,
   fechaSalida: '2026-12-28',
   cantidadPersonas: 2,
   precioTotal: 800,
@@ -75,7 +75,9 @@ describe('Módulo Cliente — Mis Reservas', () => {
     expect(TestBed.inject(Router).url).toContain('/iniciar-sesion');
   });
 
-  it('lista reservas paginadas e indica cuando requiere revisión manual', async () => {
+  it('lista reservas con imagen autenticada, destino y revisión manual', async () => {
+    const crearUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:imagen-paquete');
+    const revocarUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
     await TestBed.inject(AuthSessionService).restaurar();
 
@@ -84,7 +86,7 @@ describe('Módulo Cliente — Mis Reservas', () => {
     req.flush({
       content: [{
         id: 51,
-        paqueteNombre: 'Machu Picchu Clásico',
+        paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: '/api/paquetes/10/imagen', destinoNombre: 'Cusco', destinoUbicacion: 'Cusco, Perú',
         fechaSalida: '2026-12-28',
         cantidadPersonas: 2,
         precioTotal: 800,
@@ -100,8 +102,31 @@ describe('Módulo Cliente — Mis Reservas', () => {
     });
     await renderizar();
 
+    const imagen = http.expectOne('/api/paquetes/10/imagen');
+    expect(imagen.request.headers.get('Authorization')).toBe('Bearer jwt-cliente');
+    imagen.flush(new Blob(['imagen'], { type: 'image/png' }));
+    await renderizar();
+    expect(crearUrl).toHaveBeenCalled();
+    expect(harness.routeNativeElement!.querySelector('.booking-image img')?.getAttribute('src')).toBe('blob:imagen-paquete');
+    expect(harness.routeNativeElement!.textContent).toContain('Cusco, Perú');
+
     expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
     expect(harness.routeNativeElement!.textContent).toContain('Revisión manual');
+    harness.fixture.destroy();
+    expect(revocarUrl).toHaveBeenCalledWith('blob:imagen-paquete');
+  });
+
+  it('conserva la reserva si falla su imagen y no inventa un destino ausente', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+    harness = await RouterTestingHarness.create('/mis-reservas');
+    http.expectOne(r => r.url === '/api/reservas/mis-reservas').flush({ content: [{ ...detalleObservado, paqueteImagen: '/api/paquetes/10/imagen' }], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    await renderizar();
+    http.expectOne('/api/paquetes/10/imagen').flush(null, { status: 404, statusText: 'Not Found' });
+    await renderizar();
+    expect(harness.routeNativeElement!.querySelector('.booking-image [role="img"]')?.getAttribute('aria-label')).toContain('no disponible');
+    expect(harness.routeNativeElement!.querySelector('.booking-destination')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('Machu Picchu Clásico');
   });
 
   it('carga comprobante Blob, revoca ObjectURL al destruir y reenvía comprobante cuando permiteReenvio=true', async () => {

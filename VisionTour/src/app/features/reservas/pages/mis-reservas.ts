@@ -12,6 +12,7 @@ import {
   claseEstadoReserva
 } from '../models/reserva-presentacion';
 import { mensajeErrorApi } from '../../../core/http/api-error';
+import { ImagenPaqueteReserva } from '../components/imagen-paquete-reserva';
 
 const tamanoPagina = 10;
 const paginaVacia: ReservasPaginaResponse = { content: [], page: 0, size: tamanoPagina, totalElements: 0, totalPages: 0 };
@@ -19,7 +20,7 @@ const estadoInicial = { cargando: true, error: '', datos: paginaVacia };
 
 @Component({
   selector: 'vp-mis-reservas',
-  imports: [RouterLink, CurrencyPipe, DatePipe],
+  imports: [RouterLink, CurrencyPipe, DatePipe, ImagenPaqueteReserva],
   templateUrl: './mis-reservas.html',
   styleUrl: './mis-reservas.css'
 })
