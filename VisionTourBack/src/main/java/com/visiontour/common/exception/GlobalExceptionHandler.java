@@ -13,6 +13,7 @@ import com.visiontour.usuario.exception.PasswordActualIncorrectaException;
 import com.visiontour.usuario.exception.PasswordReutilizadaException;
 import com.visiontour.usuario.exception.RolNoValidoException;
 import com.visiontour.usuario.exception.UltimoAdministradorActivoException;
+import com.visiontour.pago.exception.ComprobanteInvalidoException;
 
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -93,6 +95,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (exception instanceof HttpMessageNotReadableException) {
             return "JSON_INVALIDO";
         }
+        if (exception instanceof ComprobanteInvalidoException) {
+            return "COMPROBANTE_INVALIDO";
+        }
 
         return switch (status.value()) {
             case 400 -> "SOLICITUD_INVALIDA";
@@ -119,7 +124,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 || exception instanceof ConflictoProveedorException
                 || exception instanceof DatosProveedorInvalidosException
                 || exception instanceof ProveedorRecursoNoEncontradoException
-                || exception instanceof UltimoAdministradorActivoException) {
+                || exception instanceof UltimoAdministradorActivoException
+                || exception instanceof ComprobanteInvalidoException) {
             return exception.getMessage();
         }
 
