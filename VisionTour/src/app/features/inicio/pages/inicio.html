@@ -1,19 +1,39 @@
-<section class="hero" aria-labelledby="hero-title">
-  <img class="hero-image" src="/images/cusco.jpg" alt="Terrazas de Machu Picchu rodeadas por las montañas de los Andes" width="1600" height="800" fetchpriority="high">
-  <div class="hero-shade"></div>
-  <div class="page-container hero-inner">
-    <div class="hero-content"><span class="hero-eyebrow"><span></span> GRANDES HISTORIAS, CERCA DE TI</span><h1 id="hero-title">Hay un Perú<br>que te espera.<span>Sal a descubrirlo.</span></h1><p>De los Andes al Amazonas, encuentra experiencias<br class="desktop-break"> que se convierten en tus mejores recuerdos.</p><a routerLink="/paquetes" class="hero-link">Encuentra tu próxima aventura <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
-    <div class="hero-location"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>Machu Picchu<small>Cusco, Perú</small></span></div>
-    <span class="hero-index">DESCUBRE EL PERÚ</span>
+@let actual = diapositiva();
+<section class="hero" aria-roledescription="carrusel" aria-label="Ideas para tu próximo viaje">
+  <div id="hero-slide" class="hero-slide" role="group" aria-roledescription="diapositiva" [attr.aria-label]="(indiceDiapositiva() + 1) + ' de ' + diapositivas.length" aria-live="polite" aria-atomic="true">
+    <img class="hero-image" [src]="actual.imagen" [alt]="actual.descripcionImagen" width="1800" height="1200" fetchpriority="high">
+    <div class="hero-shade" aria-hidden="true"></div>
+    <div class="page-container hero-inner">
+      <div class="hero-content">
+        <span class="hero-eyebrow">Vive el Perú con nosotros</span>
+        <h1 id="hero-title">{{ actual.titulo }}</h1>
+        <p>{{ actual.descripcion }}</p>
+        <a routerLink="/paquetes" class="btn btn-primary">Ver paquetes <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="hero-location"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>{{ actual.lugar }}<small>{{ actual.ubicacion }}</small></span></div>
+    </div>
+  </div>
+  <button class="carousel-arrow carousel-previous" type="button" aria-label="Ver diapositiva anterior" aria-controls="hero-slide" (click)="cambiarDiapositiva(-1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+  <button class="carousel-arrow carousel-next" type="button" aria-label="Ver diapositiva siguiente" aria-controls="hero-slide" (click)="cambiarDiapositiva(1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+  <div class="carousel-indicators" role="group" aria-label="Elegir diapositiva">
+    @for (slide of diapositivas; track slide.imagen; let indice = $index) {
+      <button type="button" [attr.aria-label]="'Mostrar ' + slide.lugar" [attr.aria-pressed]="indiceDiapositiva() === indice" aria-controls="hero-slide" (click)="indiceDiapositiva.set(indice)"><span aria-hidden="true"></span></button>
+    }
   </div>
 </section>
 <div class="page-container">
   <div class="hero-search"><vp-buscador /></div>
-  <div class="intro-benefits"><span><i class="bi bi-map" aria-hidden="true"></i> Itinerarios completos</span><span><i class="bi bi-calendar2-check" aria-hidden="true"></i> Disponibilidad con cupos reales</span><span><i class="bi bi-compass" aria-hidden="true"></i> Un país, mil formas de vivirlo</span><span class="preview-label"><span></span> Paquetes vigentes</span></div>
 </div>
+<section class="benefits-band" aria-label="Información para planificar tu viaje">
+  <div class="page-container intro-benefits">
+    <div><i class="bi bi-map" aria-hidden="true"></i><div><h2>Itinerarios completos</h2><p>Conoce las actividades y servicios incluidos.</p></div></div>
+    <div><i class="bi bi-calendar2-check" aria-hidden="true"></i><div><h2>Salidas disponibles</h2><p>Consulta fechas y cupos para tu próximo viaje.</p></div></div>
+    <div><i class="bi bi-receipt" aria-hidden="true"></i><div><h2>Tu reserva a la mano</h2><p>Revisa tu reserva y el estado de tu pago.</p></div></div>
+  </div>
+</section>
 
 <section class="page-container section-space" aria-labelledby="destinos-title">
-  <div class="section-heading"><div><span class="eyebrow">ELIGE DÓNDE EMPIEZA TU HISTORIA</span><h2 id="destinos-title">Un destino para cada emoción.</h2><p>Montañas, desiertos, ciudades y selva. ¿Por dónde empezamos?</p></div><a class="text-link" routerLink="/destinos">Ver destinos <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+  <div class="section-heading"><div><h2 id="destinos-title">Descubre nuestros destinos</h2><p>Montañas, desiertos y ciudades. Elige dónde empieza tu viaje.</p></div><a class="text-link" routerLink="/destinos">Ver todos los destinos <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
   @if (estadoDestinos().cargando) {
     <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Descubriendo destinos…</div>
   } @else if (estadoDestinos().error) {
@@ -21,14 +41,14 @@
   } @else if (!estadoDestinos().destinos.length) {
     <div class="empty-state"><i class="bi bi-geo-alt" aria-hidden="true"></i><h3>Pronto habrá nuevos destinos.</h3><p>Vuelve a visitarnos para descubrir más lugares del Perú.</p></div>
   } @else {
-    <div class="destination-grid">@for (destino of estadoDestinos().destinos; track destino.idDestino) {
+    <div class="destination-grid">@for (destino of estadoDestinos().destinos.slice(0, 4); track destino.idDestino) {
       <vp-destino-card [destino]="destino" />
     }</div>
   }
 </section>
 
 <section class="experiences-section" aria-labelledby="experiencias-title"><div class="page-container">
-  <div class="section-heading"><div><span class="eyebrow">MENOS RUTINA, MÁS RECUERDOS</span><h2 id="experiencias-title">Tu próximo «tenías que estar ahí».</h2><p>Escapadas y grandes viajes para volver con algo que contar.</p></div><a class="text-link" routerLink="/paquetes">Ver experiencias <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+  <div class="section-heading"><div><h2 id="experiencias-title">Encuentra tu próximo paquete</h2><p>Explora experiencias y encuentra una nueva forma de conocer el Perú.</p></div><a class="text-link" routerLink="/paquetes">Ver todos los paquetes <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
   <div class="row g-4" aria-live="polite">
     @if (estadoPaquetes().cargando) {
       <div class="col-12 loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando nuevas historias…</div>
@@ -45,7 +65,28 @@
 </div></section>
 
 <section class="page-container section-space" id="como-funciona" aria-labelledby="como-title">
-  <div class="how-layout"><div class="how-intro"><span class="eyebrow">EL VIAJE EMPIEZA AQUÍ</span><h2 id="como-title">Menos vueltas.<br>Más mundo.</h2><p>Tu próxima experiencia, paso a paso.<br>Así de sencillo se siente empezar.</p><a class="text-link" routerLink="/paquetes">Vamos a explorar <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div><div class="how-steps"><article><span class="step-number">01</span><div><h3>Encuentra tu lugar</h3><p>Explora destinos y elige una experiencia que conecte contigo.</p></div><i class="bi bi-compass" aria-hidden="true"></i></article><article><span class="step-number">02</span><div><h3>Elige la disponibilidad</h3><p>Revisa el itinerario, servicios incluidos y cupos disponibles en tiempo real.</p></div><i class="bi bi-calendar2-check" aria-hidden="true"></i></article><article><span class="step-number">03</span><div><h3>Reserva y envía tu comprobante</h3><p>Realiza el abono por Yape, Plin o transferencia y adjunta tu comprobante desde tu cuenta.</p></div><i class="bi bi-suitcase2" aria-hidden="true"></i></article></div></div>
+  <div class="section-heading"><div><h2 id="como-title">Cómo funciona</h2><p>Planea tu próximo viaje en cuatro pasos. Confirmaremos tu reserva cuando validemos el pago.</p></div></div>
+  <ol class="how-steps">
+    <li><i class="bi bi-search step-icon" aria-hidden="true"></i><div class="step-heading"><span class="step-number" aria-hidden="true">1</span><h3>Explora los paquetes</h3></div><p>Descubre destinos, itinerarios y servicios incluidos.</p><i class="bi bi-arrow-right step-connector" aria-hidden="true"></i></li>
+    <li><i class="bi bi-calendar2-check step-icon" aria-hidden="true"></i><div class="step-heading"><span class="step-number" aria-hidden="true">2</span><h3>Elige tu salida</h3></div><p>Selecciona una fecha disponible y cuántas personas viajarán.</p><i class="bi bi-arrow-right step-connector" aria-hidden="true"></i></li>
+    <li><i class="bi bi-credit-card step-icon" aria-hidden="true"></i><div class="step-heading"><span class="step-number" aria-hidden="true">3</span><h3>Completa el pago</h3></div><p>Inicia sesión y consulta los datos del método de pago elegido.</p><i class="bi bi-arrow-right step-connector" aria-hidden="true"></i></li>
+    <li><i class="bi bi-receipt step-icon" aria-hidden="true"></i><div class="step-heading"><span class="step-number" aria-hidden="true">4</span><h3>Envía tu comprobante</h3></div><p>Adjúntalo para registrar tu reserva y consultar su revisión.</p></li>
+  </ol>
 </section>
 
-<section class="page-container inspiration-wrap"><div class="inspiration"><div><span class="eyebrow">A VECES SOLO HACE FALTA EMPEZAR</span><h2>Tu próxima historia<br>no está en una pantalla.</h2><p>Está en ese lugar que todavía no conoces.</p><a class="btn btn-primary" routerLink="/paquetes">Quiero descubrir Perú <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div><div class="inspiration-art" aria-hidden="true"><i class="bi bi-compass"></i><span>PERÚ<br><small>UN VIAJE, MIL HISTORIAS</small></span></div></div></section>
+<section class="page-container inspiration-wrap" aria-labelledby="inspiration-title">
+  <div class="inspiration">
+    <img src="/images/cusco.jpg" alt="" loading="lazy" width="1800" height="1200">
+    <div class="inspiration-content"><h2 id="inspiration-title">Tu próximo viaje al Perú empieza aquí</h2><p>Cultura, naturaleza y nuevos caminos. Encuentra una experiencia para ti.</p><a class="btn btn-primary" routerLink="/paquetes">Ver todos los paquetes <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+  </div>
+</section>
+
+<section class="page-container faq-section section-space" aria-labelledby="faq-title">
+  <div class="section-heading"><div><h2 id="faq-title">Preguntas frecuentes</h2><p>Lo que necesitas saber antes de reservar.</p></div></div>
+  <div class="faq-list">
+    <details name="inicio-preguntas"><summary>¿Qué incluye un paquete turístico?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>Los servicios varían según el paquete. En su detalle puedes consultar los servicios incluidos, el itinerario y la duración antes de elegir tu salida.</p></details>
+    <details name="inicio-preguntas"><summary>¿Cómo elijo la fecha y el número de viajeros?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>En el detalle del paquete selecciona una salida disponible y la cantidad de personas. Podrás consultar los cupos y el importe antes de continuar. Necesitas iniciar sesión con tu cuenta de viajero para reservar.</p></details>
+    <details name="inicio-preguntas"><summary>¿Cómo realizo el pago de mi viaje?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>En el formulario de pago puedes elegir Yape, Plin o transferencia y adjuntar tu comprobante. Revisa las indicaciones de esa pantalla: actualmente los datos de pago son de ejemplo. La reserva se confirma después de validar el pago.</p></details>
+    <details name="inicio-preguntas"><summary>¿Dónde consulto el estado de mi reserva?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>Inicia sesión y entra a Mis reservas. Abre el detalle para consultar los datos de tu viaje, el estado del pago y las observaciones sobre tu comprobante, si las hubiera.</p></details>
+  </div>
+</section>

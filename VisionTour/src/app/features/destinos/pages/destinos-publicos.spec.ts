@@ -175,7 +175,7 @@ describe('Destinos para visitantes', () => {
     const tarjeta = harness.routeNativeElement!.querySelector('.destination-grid .destination-card')!;
     expect(tarjeta.textContent).toContain(destino.nombre);
     expect(tarjeta.getAttribute('href')).toBe('/destinos/37');
-    expect(harness.routeNativeElement!.querySelector('.hero-index')?.textContent).not.toContain('04 destinos');
+    expect(harness.routeNativeElement!.querySelector('.hero')?.textContent).not.toContain('04 destinos');
     expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card').length).toBeGreaterThan(0);
     const opciones = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLOptionElement>('#buscar-destino option')).map(opcion => opcion.value);
     expect(opciones).toContain('37');
