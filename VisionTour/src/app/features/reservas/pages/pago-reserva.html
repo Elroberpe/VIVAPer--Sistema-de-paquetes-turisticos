@@ -1,0 +1,128 @@
+<section class="page-container payment-page">
+  <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+    <a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <a routerLink="/paquetes">Experiencias</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <span aria-current="page">Completa tu reserva</span>
+  </nav>
+
+  @if (estado().cargando) {
+    <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando los datos de tu viaje…</div>
+  } @else if (estado().error) {
+    <div class="empty-state" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <h1 class="page-heading">No pudimos preparar tu reserva.</h1>
+      <p>{{ estado().error }}</p>
+      <button class="btn btn-primary" type="button" (click)="reintentar()">Reintentar</button>
+    </div>
+  } @else if (estado().noDisponible || !seleccionValida()) {
+    <div class="empty-state">
+      <i class="bi bi-calendar-x" aria-hidden="true"></i>
+      <h1 class="page-heading">Revisa la selección de tu viaje.</h1>
+      <p>El paquete, la disponibilidad o la cantidad de personas ya no están disponibles. Vuelve al detalle para elegir una opción vigente.</p>
+      <a class="btn btn-primary" [routerLink]="paqueteId() ? ['/paquetes', paqueteId()] : ['/paquetes']">Volver a experiencias</a>
+    </div>
+  } @else {
+    @let paquete = estado().paquete!;
+    <header class="payment-heading">
+      <div class="payment-title"><i class="bi bi-credit-card" aria-hidden="true"></i><h1 class="page-heading">Completa el pago de tu reserva</h1></div>
+      <p>Elige un método de pago y adjunta tu comprobante para registrar la reserva.</p>
+    </header>
+
+    <div class="payment-layout">
+      <form class="payment-card payment-form" [formGroup]="form" (ngSubmit)="enviarComprobante()" novalidate [attr.aria-busy]="enviando()">
+        <fieldset class="payment-fields" [disabled]="enviando() || envioBloqueado() || !!reservaCreadaId()">
+          <fieldset class="payment-step">
+            <legend><span class="step-number" aria-hidden="true">1</span> Selecciona el método de pago</legend>
+            <div class="payment-methods">
+              @for (metodo of metodos; track metodo.valor) {
+                <label class="payment-method">
+                  <i [class]="'bi ' + iconos[metodo.valor]" aria-hidden="true"></i>
+                  <span>{{ metodo.etiqueta }}</span>
+                  <input type="radio" formControlName="metodoPago" [value]="metodo.valor" (change)="mensajeCopia.set('')">
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <section class="payment-step" aria-labelledby="pago-datos-titulo">
+            <h2 id="pago-datos-titulo"><span class="step-number" aria-hidden="true">2</span> Realiza el pago</h2>
+            <div class="payment-instructions">
+              <div class="recipient-details">
+                @for (campo of datosPago().campos; track campo.etiqueta) {
+                  <div class="recipient-field">
+                    <span>{{ campo.etiqueta }}</span>
+                    <div><strong>{{ campo.valor }}</strong><button type="button" class="copy-button" [attr.aria-label]="'Copiar ' + campo.etiqueta" (click)="copiar(campo.valor)"><i class="bi bi-copy" aria-hidden="true"></i></button></div>
+                  </div>
+                }
+                <p class="recipient-owner">Titular: {{ datosPago().titular }}</p>
+              </div>
+              <div class="payment-amount"><span>Importe a pagar</span><strong>{{ total() | currency:'PEN':'symbol':'1.2-2' }}</strong></div>
+            </div>
+            <p class="demo-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Datos de ejemplo. No realices pagos a estos números.</p>
+            <p class="copy-feedback" role="status">{{ mensajeCopia() }}</p>
+          </section>
+
+          <section class="payment-step" aria-labelledby="pago-comprobante-titulo">
+            <h2 id="pago-comprobante-titulo"><span class="step-number" aria-hidden="true">3</span> Adjunta tu comprobante</h2>
+            <div class="receipt-upload" (dragover)="$event.preventDefault()" (drop)="soltarArchivo($event)" [class.has-file]="!!archivo()">
+              <input #archivoInput id="pago-comprobante" type="file" class="visually-hidden" tabindex="-1" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)" aria-label="Comprobante de pago" aria-describedby="pago-formatos pago-archivo-error">
+              @if (comprobanteUrl()) {
+                <img class="receipt-preview" [src]="comprobanteUrl()!" alt="Vista previa de tu comprobante">
+                <p class="receipt-name">{{ archivo()!.name }}</p>
+              } @else {
+                <i class="bi bi-cloud-arrow-up upload-icon" aria-hidden="true"></i>
+                <p>Selecciona o arrastra tu comprobante aquí</p>
+              }
+              <small id="pago-formatos">JPG, PNG o WEBP · Máximo 5 MiB</small>
+              <div class="receipt-actions">
+                <button type="button" class="btn btn-outline-brand" (click)="archivoInput.click()"><i class="bi bi-image" aria-hidden="true"></i> {{ archivo() ? 'Cambiar imagen' : 'Seleccionar imagen' }}</button>
+                @if (archivo()) { <button type="button" class="btn btn-outline-brand" (click)="quitarArchivo()">Quitar</button> }
+              </div>
+            </div>
+            <p id="pago-archivo-error" class="field-error" role="alert">{{ errorArchivo() }}</p>
+          </section>
+        </fieldset>
+
+        <div class="payment-review-note"><i class="bi bi-info-circle" aria-hidden="true"></i><p>Revisaremos tu comprobante. La reserva se confirmará cuando validemos el pago.</p></div>
+
+        @if (errorEnvio()) {
+          <div class="payment-error" role="alert">
+            <p>{{ errorEnvio() }}</p>
+            @if (envioBloqueado()) {
+              <p>Si ya realizaste el pago, contacta a la agencia antes de volver a intentarlo. Revisa también si la reserva aparece en <a routerLink="/mis-reservas">Mis reservas</a>.</p>
+            }
+          </div>
+        }
+        @if (reservaCreadaId()) {
+          <p class="payment-success" role="status">Tu reserva fue registrada y el comprobante está en revisión. <a [routerLink]="['/mis-reservas', reservaCreadaId()]">Ver mi reserva</a></p>
+        }
+        <div class="payment-actions">
+          @if (!enviando()) { <a class="btn btn-outline-brand" [routerLink]="['/paquetes', paquete.id]" [queryParams]="volverParametros()">Volver al paquete</a> }
+          <button class="btn btn-primary" type="submit" [disabled]="enviando() || envioBloqueado() || !!reservaCreadaId() || form.invalid || !archivo() || !!errorArchivo()">
+            @if (enviando()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Enviando… }
+            @else { <i class="bi bi-send" aria-hidden="true"></i> Enviar comprobante de pago }
+          </button>
+        </div>
+      </form>
+
+      <aside class="payment-card booking-summary" aria-labelledby="pago-resumen-titulo">
+        <h2 id="pago-resumen-titulo">Resumen de tu viaje</h2>
+        @if (paquete.imagenPrincipal && !imagenFallida()) {
+          <img class="summary-image" [src]="paquete.imagenPrincipal" [alt]="paquete.nombre" width="480" height="300" (error)="imagenFallida.set(true)">
+        } @else {
+          <div class="summary-image-fallback" role="img" [attr.aria-label]="'Sin imagen de ' + paquete.nombre"><i class="bi bi-image" aria-hidden="true"></i></div>
+        }
+        <span class="summary-location"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ paquete.destino }}</span>
+        <h3>{{ paquete.nombre }}</h3>
+        <dl class="summary-details">
+          <div><dt><i class="bi bi-calendar2-week" aria-hidden="true"></i> Disponibilidad</dt><dd>{{ salida()!.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+          <div><dt><i class="bi bi-calendar2-check" aria-hidden="true"></i> Retorno</dt><dd>{{ salida()!.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+          <div><dt><i class="bi bi-clock" aria-hidden="true"></i> Duración</dt><dd>{{ paquete.duracionDias }} {{ paquete.duracionDias === 1 ? 'día' : 'días' }} / {{ paquete.duracionNoches }} {{ paquete.duracionNoches === 1 ? 'noche' : 'noches' }}</dd></div>
+          <div><dt><i class="bi bi-people" aria-hidden="true"></i> Personas</dt><dd>{{ estado().personas }}</dd></div>
+        </dl>
+        <div class="summary-total"><span>Total a pagar</span><strong>{{ total() | currency:'PEN':'symbol':'1.2-2' }}</strong></div>
+        <p class="summary-note">Los cupos se asignan al registrar la reserva, sujetos a disponibilidad.</p>
+      </aside>
+    </div>
+  }
+</section>

@@ -13,7 +13,6 @@ import com.visiontour.usuario.exception.PasswordActualIncorrectaException;
 import com.visiontour.usuario.exception.PasswordReutilizadaException;
 import com.visiontour.usuario.exception.RolNoValidoException;
 import com.visiontour.usuario.exception.UltimoAdministradorActivoException;
-import com.visiontour.pago.exception.ComprobanteInvalidoException;
 
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,8 +31,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -92,11 +92,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 || exception instanceof HandlerMethodValidationException) {
             return "ERROR_VALIDACION";
         }
+        if (exception instanceof ConflictoNegocioException conflicto
+                && conflicto.getCodigo() != null && !conflicto.getCodigo().isBlank()) {
+            return conflicto.getCodigo();
+        }
+        if (exception instanceof DataIntegrityViolationException integrityException) {
+            String detalle = integrityException.getMostSpecificCause().getMessage();
+            if (detalle != null && detalle.toLowerCase(Locale.ROOT).contains("uq_pagos_movimiento")) {
+                return "ABONO_REUTILIZADO";
+            }
+        }
         if (exception instanceof HttpMessageNotReadableException) {
             return "JSON_INVALIDO";
-        }
-        if (exception instanceof ComprobanteInvalidoException) {
-            return "COMPROBANTE_INVALIDO";
         }
 
         return switch (status.value()) {
@@ -125,8 +132,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 || exception instanceof DatosProveedorInvalidosException
                 || exception instanceof ProveedorRecursoNoEncontradoException
                 || exception instanceof UltimoAdministradorActivoException
-                || exception instanceof ComprobanteInvalidoException) {
+                || exception instanceof RecursoNoEncontradoException
+                || exception instanceof SolicitudInvalidaException
+                || exception instanceof AccesoDenegadoNegocioException
+                || exception instanceof ConflictoNegocioException
+                || exception instanceof ArchivoDemasiadoGrandeException
+                || exception instanceof FormatoArchivoNoSoportadoException) {
             return exception.getMessage();
+        }
+
+        if (exception instanceof MaxUploadSizeExceededException) {
+            return "El archivo o la solicitud supera el tamaño máximo permitido.";
+        }
+
+        if (exception instanceof MissingServletRequestPartException missingPart) {
+            return "Falta la parte obligatoria '" + missingPart.getRequestPartName() + "' en la solicitud.";
         }
 
         if (exception instanceof DataIntegrityViolationException integrityException) {
@@ -136,9 +156,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 if (constraint.contains("uq_proveedores_ruc")) return "Ya existe un proveedor con ese RUC.";
                 if (constraint.contains("uk_usuarios_email")) return "Este correo ya está registrado.";
                 if (constraint.contains("uk_usuarios_usuario")) return "Este nombre de usuario ya está registrado.";
+                if (constraint.contains("uq_pagos_movimiento")) return "El movimiento bancario ya fue utilizado en otro pago.";
+                if (constraint.contains("uq_salida_paquete_fecha")) return "Ya existe una salida programada para esa fecha en el paquete.";
+                if (constraint.contains("uq_paquete_servicio")) return "La asociación proveedor-servicio ya está incluida en el paquete.";
+                if (constraint.contains("uq_comprobante_pago_version")) return "Ya existe un comprobante registrado para esa versión.";
             }
         }
 
+        if (exception instanceof ConflictoNegocioException conflicto
+                && conflicto.getCodigo() != null && !conflicto.getCodigo().isBlank()) {
+            return conflicto.getCodigo();
+        }
+        if (exception instanceof DataIntegrityViolationException integrityException) {
+            String detalle = integrityException.getMostSpecificCause().getMessage();
+            if (detalle != null && detalle.toLowerCase(Locale.ROOT).contains("uq_pagos_movimiento")) {
+                return "ABONO_REUTILIZADO";
+            }
+        }
         if (exception instanceof HttpMessageNotReadableException) {
             return "El cuerpo de la solicitud no contiene un JSON válido o tiene datos incompatibles.";
         }

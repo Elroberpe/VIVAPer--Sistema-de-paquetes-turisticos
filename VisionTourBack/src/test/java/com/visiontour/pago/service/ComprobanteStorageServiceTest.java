@@ -1,6 +1,8 @@
-
 package com.visiontour.pago.service;
-import com.visiontour.pago.exception.ComprobanteInvalidoException;
+import com.visiontour.common.exception.ArchivoDemasiadoGrandeException;
+import com.visiontour.common.exception.FormatoArchivoNoSoportadoException;
+import com.visiontour.common.exception.RecursoNoEncontradoException;
+import com.visiontour.common.exception.SolicitudInvalidaException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -9,7 +11,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -66,7 +68,7 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                ComprobanteInvalidoException.class,
+                SolicitudInvalidaException.class,
                 () -> servicio.guardar(archivo)
         );
     }
@@ -88,7 +90,7 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                ComprobanteInvalidoException.class,
+                ArchivoDemasiadoGrandeException.class,
                 () -> servicio.guardar(archivo)
         );
     }
@@ -108,7 +110,7 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                ComprobanteInvalidoException.class,
+                FormatoArchivoNoSoportadoException.class,
                 () -> servicio.guardar(archivo)
         );
     }
@@ -128,7 +130,7 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                ComprobanteInvalidoException.class,
+                SolicitudInvalidaException.class,
                 () -> servicio.guardar(archivo)
         );
     }
@@ -156,7 +158,7 @@ class ComprobanteStorageServiceTest {
 
         String nombreArchivo = servicio.guardar(archivo);
 
-        var recurso = servicio.obtener(nombreArchivo);
+        var recurso = servicio.cargar(nombreArchivo).archivo();
 
         assertTrue(recurso.exists());
         assertTrue(recurso.isReadable());
@@ -168,21 +170,23 @@ class ComprobanteStorageServiceTest {
         }
     }
     @Test
-    void debeObtenerMimeCorrecto() {
-
-        ComprobanteStorageService servicio =
-                new ComprobanteStorageService(
-                        directorioTemporal.toString()
-                );
-
-        assertEquals("image/jpeg",
-                servicio.obtenerMime("12345678-1234-1234-1234-123456789012.jpg"));
-
-        assertEquals("image/png",
-                servicio.obtenerMime("12345678-1234-1234-1234-123456789012.png"));
-
-        assertEquals("image/webp",
-                servicio.obtenerMime("12345678-1234-1234-1234-123456789012.webp"));
+    void debeObtenerMimeCorrecto() throws Exception {
+        ComprobanteStorageService servicio = new ComprobanteStorageService(directorioTemporal.toString());
+        for (String formato : new String[] {"jpg", "png"}) {
+            BufferedImage imagen = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            assertTrue(ImageIO.write(imagen, formato, salida));
+            String mime = formato.equals("jpg") ? "image/jpeg" : "image/png";
+            String nombre = servicio.guardar(new MockMultipartFile(
+                    "comprobante", "comprobante." + formato, mime, salida.toByteArray()));
+            assertEquals(mime, servicio.cargar(nombre).tipoMime());
+        }
+        try (var entrada = getClass().getClassLoader().getResourceAsStream("prueba.webp")) {
+            assertNotNull(entrada, "No se encontro prueba.webp");
+            String nombre = servicio.guardar(new MockMultipartFile(
+                    "comprobante", "comprobante.webp", "image/webp", entrada.readAllBytes()));
+            assertEquals("image/webp", servicio.cargar(nombre).tipoMime());
+        }
     }
     @Test
     void debeRechazarNombreDeArchivoInvalido() {
@@ -193,8 +197,8 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                IOException.class,
-                () -> servicio.obtener("../../archivo.png")
+                SolicitudInvalidaException.class,
+                () -> servicio.cargar("../../archivo.png")
         );
     }
     @Test
@@ -206,8 +210,8 @@ class ComprobanteStorageServiceTest {
                 );
 
         assertThrows(
-                IOException.class,
-                () -> servicio.obtener(
+                RecursoNoEncontradoException.class,
+                () -> servicio.cargar(
                         "12345678-1234-1234-1234-123456789012.png"
                 )
         );

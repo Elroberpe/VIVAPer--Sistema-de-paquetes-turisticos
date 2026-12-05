@@ -20,11 +20,11 @@ describe('Navegación administrativa', () => {
     expect(harness.routeNativeElement?.textContent).toContain('ACCESO ADMINISTRATIVO');
     expect(harness.routeNativeElement?.querySelector('.admin-sidebar')).toBeNull();
   });
-  it('monta el panel con exactamente las cinco secciones y conserva el sitio público separado', async () => {
+  it('monta el panel con las seis secciones administrativas y conserva el sitio público separado', async () => {
     await TestBed.inject(AuthSessionService).ingresar(DEMO_CORREO, DEMO_CLAVE);
     const harness = await RouterTestingHarness.create('/admin/usuarios');
     TestBed.inject(HttpTestingController).expectOne(request => request.url === '/api/usuarios').flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
-    expect(Array.from(harness.routeNativeElement!.querySelectorAll('nav[aria-label="Secciones del panel"] a')).map(a => a.textContent?.trim())).toEqual(['Usuarios', 'Paquetes', 'Destinos', 'Servicios', 'Proveedores']);
+    expect(Array.from(harness.routeNativeElement!.querySelectorAll('nav[aria-label="Secciones del panel"] a')).map(a => a.textContent?.trim())).toEqual(['Usuarios', 'Paquetes', 'Destinos', 'Servicios', 'Proveedores', 'Reservas']);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Usuarios');
     expect(harness.routeNativeElement?.querySelector('vp-header')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('vp-footer')).toBeNull();
@@ -34,13 +34,13 @@ describe('Navegación administrativa', () => {
     expect(harness.routeNativeElement?.querySelector('vp-footer')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('.admin-sidebar')).toBeNull();
   });
-  it('mantiene al operador fuera de Usuarios y permite consultar Paquetes sin acciones de edición', async () => {
+  it('mantiene al operador fuera de las secciones exclusivas de ADMIN sin disparar consultas HTTP', async () => {
     await TestBed.inject(AuthSessionService).ingresar('valeria@vivaperu.test', DEMO_CLAVE);
     const harness = await RouterTestingHarness.create('/admin/usuarios');
     expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
     await harness.navigateByUrl('/admin/paquetes');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Paquetes');
-    expect(harness.routeNativeElement?.querySelector('.create-button')).toBeNull();
+    expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
+    TestBed.inject(HttpTestingController).expectNone(request => request.url === '/api/paquetes');
     await harness.navigateByUrl('/admin/servicios');
     expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
     TestBed.inject(HttpTestingController).expectNone(request => request.url === '/api/admin/servicios');
@@ -50,5 +50,8 @@ describe('Navegación administrativa', () => {
     await harness.navigateByUrl('/admin/proveedores');
     expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
     TestBed.inject(HttpTestingController).expectNone(request => request.url === '/api/admin/proveedores');
+    await harness.navigateByUrl('/admin/reservas');
+    expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
+    TestBed.inject(HttpTestingController).expectNone(request => request.url === '/api/reservas');
   });
 });

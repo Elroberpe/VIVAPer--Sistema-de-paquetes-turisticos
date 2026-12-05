@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { delay, map } from 'rxjs';
 import { FiltrosPaquetes, Paquete } from '../models/paquete';
-import { PaquetesRepository } from './paquetes.repository';
 import { CatalogoMockStore } from '../../../shared/catalogo/catalogo-mock.store';
 
 export function filtrarPaquetes(paquetes: Paquete[], filtros: FiltrosPaquetes): Paquete[] {
@@ -24,13 +23,13 @@ export function filtrarPaquetes(paquetes: Paquete[], filtros: FiltrosPaquetes): 
 }
 
 @Injectable()
-export class PaquetesMockRepository extends PaquetesRepository {
-  constructor(private readonly store: CatalogoMockStore) { super(); }
-  override listar(filtros: FiltrosPaquetes = {}) {
+export class PaquetesMockRepository {
+  constructor(private readonly store: CatalogoMockStore) {}
+  listar(filtros: FiltrosPaquetes = {}) {
     return this.store.cambios$.pipe(map(c => filtrarPaquetes(c.paquetes.filter(p => p.estado === 'Publicado' && c.destinos.some(d => d.id === p.destinoId && d.estado === 'Activo')), filtros)), delay(220));
   }
-  override obtenerPorSlug(slug: string) {
+  obtenerPorSlug(slug: string) {
     return this.store.cambios$.pipe(map(c => c.paquetes.find(p => p.slug === slug && p.estado === 'Publicado' && c.destinos.some(d => d.id === p.destinoId && d.estado === 'Activo'))), delay(180));
   }
-  override listarDestinos() { return this.store.cambios$.pipe(map(c => c.destinos.filter(d => d.estado === 'Activo').map(d => ({ ...d }))), delay(100)); }
+  listarDestinos() { return this.store.cambios$.pipe(map(c => c.destinos.filter(d => d.estado === 'Activo').map(d => ({ ...d }))), delay(100)); }
 }

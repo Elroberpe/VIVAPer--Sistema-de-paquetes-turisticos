@@ -12,8 +12,11 @@ La documentación está ordenada para aprender desde el inicio. Empieza por aute
 | 4 | [Arquitectura](ARQUITECTURA_VIVAAIR.md) | Qué hace cada carpeta y cómo seguir una petición en el código. |
 | 5 | [Base de datos](src/main/resources/db/migration/README.md) | Qué tablas existen y cómo las administra Flyway. |
 | 6 | [Administración de usuarios](docs/ADMINISTRACION_USUARIOS.md) | Creación, listado, búsqueda, detalle, edición de datos, roles y activación de cuentas por ADMIN. |
+| 7 | [API de Servicios para el frontend](docs/SERVICIOS_FRONTEND.md) | Endpoints, solicitudes, respuestas, validaciones, errores y adaptación de la pantalla de Servicios. |
+| 8 | [API de destinos para el frontend](docs/DESTINOS_FRONTEND.md) | Consultas públicas, administración, JSON, filtros, permisos, errores y ejemplo Angular. |
+| 9 | [API de proveedores para el frontend](docs/PROVEEDORES_FRONTEND.md) | Endpoints administrativos, JSON, validaciones, paginación, estados y asociación con servicios. |
 
-Estas guías describen la implementación actual. Los módulos de destinos, paquetes, reservas y pagos todavía no tienen código en este repositorio.
+Estas guías describen la implementación actual. El módulo de destinos incluye consultas públicas y administración. Los módulos de paquetes, reservas y pagos todavía no tienen código en este repositorio.
 
 ## Preparar el proyecto
 

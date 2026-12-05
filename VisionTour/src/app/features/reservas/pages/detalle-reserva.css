@@ -1,0 +1,10 @@
+.booking-detail-page { padding-block: 2rem 4rem; }
+.detail-heading h1 { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--type-title-sm-size, 28px); }
+.detail-heading h1 i { color: var(--color-action-readable); }
+.detail-heading .page-description { margin-bottom: 0; }
+.alert-success-vp { display: flex; align-items: center; gap: .6rem; padding: .9rem 1.1rem; margin-bottom: 1.25rem; border-radius: var(--radius-control); background: var(--color-positive-surface); color: var(--color-positive-text); font-size: 13px; }
+.payment-notice { display: flex; align-items: baseline; gap: var(--space-sm); background: var(--color-subtle); padding: var(--space-md); border-radius: var(--radius-control); color: var(--color-brand); font-size: var(--type-label-sm-size); margin: var(--space-md) 0 0; }
+.resubmit-box { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--color-border-subtle); }
+.resubmit-box h3 { font-size: 15px; font-weight: 700; margin-bottom: .4rem; }
+.resubmit-box > p { font-size: 12px; color: var(--color-text-muted); margin-bottom: 1rem; }
+.field-error { color: var(--color-error); font-size: 12px; margin: .4rem 0 0; }

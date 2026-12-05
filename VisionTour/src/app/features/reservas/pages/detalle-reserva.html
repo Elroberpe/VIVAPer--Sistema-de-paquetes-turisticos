@@ -1,0 +1,78 @@
+<section class="page-container booking-detail-page">
+  <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+    <a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <a routerLink="/mis-reservas">Mis reservas</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <span aria-current="page">Detalle</span>
+  </nav>
+
+  @if (estado().cargando) {
+    <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando detalle de reserva…</div>
+  } @else if (estado().error) {
+    <div class="empty-state" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <h1 class="page-heading">No pudimos cargar tu reserva.</h1>
+      <p>{{ estado().error }}</p>
+      <div class="d-flex gap-2 justify-content-center flex-wrap">
+        <button class="btn btn-primary" type="button" (click)="reintentar()">Reintentar</button>
+        <a class="btn btn-outline-brand" routerLink="/mis-reservas">Volver a mis reservas</a>
+      </div>
+    </div>
+  } @else if (estado().noDisponible || !estado().reserva) {
+    <div class="empty-state">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <h1 class="page-heading">Reserva no disponible.</h1>
+      <p>No encontramos esta reserva o no tienes acceso a ella.</p>
+      <a class="btn btn-primary" routerLink="/mis-reservas">Volver a mis reservas</a>
+    </div>
+  } @else {
+    @let r = estado().reserva!;
+    <vp-reserva-detalle-contenido [reserva]="r" [comprobanteUrl]="comprobanteUrl()" [cargandoComprobante]="cargandoComprobante()" [errorCargaComprobante]="errorCargaComprobante()">
+      <div reserva-encabezado class="detail-heading">
+        <h1 class="page-heading"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Detalle de mi reserva</h1>
+        <p class="page-description">Consulta la información de tu viaje y el estado de tu pago.</p>
+      </div>
+      <div reserva-avisos>
+        @if (mensajeReenvio()) {
+          <div class="alert-success-vp" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ mensajeReenvio() }}</div>
+        }
+
+      </div>
+      <div reserva-pago-acciones>
+        @if (r.estadoPago === 'EN_REVISION') {
+          <p class="payment-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Estamos verificando tu comprobante de pago. Puedes consultar su estado en esta página.</p>
+        }
+
+        @if (r.permiteReenvio) {
+          <div class="resubmit-box" id="reenviar-comprobante">
+            <h3>Reenviar comprobante</h3>
+            <p>Puedes enviar un nuevo comprobante una única vez antes del vencimiento del plazo.</p>
+            <form [formGroup]="form" (ngSubmit)="enviarNuevoComprobante()" novalidate>
+              <div class="mb-3">
+                <label class="form-label" for="reenvio-metodo">Método de pago</label>
+                <select class="form-select" id="reenvio-metodo" formControlName="metodoPago">
+                  @for (metodo of metodosPago; track metodo.valor) {
+                    <option [value]="metodo.valor">{{ metodo.etiqueta }}</option>
+                  }
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="reenvio-archivo">Nuevo comprobante (JPG, PNG o WEBP, máx. 5 MiB)</label>
+                <input class="form-control" id="reenvio-archivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="archivoCambiado($event)">
+                @if (errorArchivo()) {
+                  <p class="field-error" role="alert">{{ errorArchivo() }}</p>
+                }
+              </div>
+              @if (errorReenvio()) {
+                <p class="field-error mb-3" role="alert">{{ errorReenvio() }}</p>
+              }
+              <button class="btn btn-primary" type="submit" [disabled]="reenviando()">
+                @if (reenviando()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Reenviando… }
+                @else { Enviar nuevo comprobante }
+              </button>
+            </form>
+          </div>
+        }
+      </div>
+    </vp-reserva-detalle-contenido>
+  }
+</section>

@@ -1,0 +1,12 @@
+<article class="package-section travel-itinerary">
+  <h2><i class="bi bi-map" aria-hidden="true"></i> Itinerario del viaje</h2>
+  @if (itinerario().length) {
+    <ol class="itinerary-list">
+      @for (dia of itinerario(); track dia.numeroDia) {
+        <li><span class="day-number" aria-hidden="true">{{ dia.numeroDia }}</span><div><h3>Día {{ dia.numeroDia }}</h3><p>{{ dia.descripcion }}</p></div></li>
+      }
+    </ol>
+  } @else {
+    <p class="section-empty">No hay un itinerario registrado para este paquete.</p>
+  }
+</article>

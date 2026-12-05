@@ -1,40 +1,104 @@
 import { Component, computed, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
-import { FiltrosPaquetes, Paquete } from '../models/paquete';
+import { PaquetePublicoFiltroRequest, PaquetesPaginaResponse } from '../models/paquete-api';
+import { DestinosRepository } from '../../destinos/data-access/destinos.repository';
 import { PaqueteCard } from '../components/paquete-card';
-import { Buscador } from '../components/buscador';
-import { FavoritosService } from '../../../core/services/favoritos.service';
+import { mensajeErrorApi } from '../../../core/http/api-error';
+import { BannerPagina } from '../../../shared/ui/banner-pagina';
 
-@Component({ selector: 'vp-catalogo', imports: [FormsModule, RouterLink, Buscador, PaqueteCard], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
+const tamanoPagina = 9;
+const paginaVacia: PaquetesPaginaResponse = { content: [], page: 0, size: tamanoPagina, totalElements: 0, totalPages: 0 };
+const estadoInicial = { cargando: true, error: '', datos: paginaVacia };
+
+@Component({ selector: 'vp-catalogo', imports: [BannerPagina, PaqueteCard, ReactiveFormsModule], templateUrl: './catalogo.html', styleUrl: './catalogo.css' })
 export class Catalogo {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly repo = inject(PaquetesRepository);
-  private readonly favoritos = inject(FavoritosService);
-  readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  readonly destinos = toSignal(this.repo.listarDestinos(), { initialValue: [] });
-  readonly filtros = computed<FiltrosPaquetes>(() => {
-    const p = this.parametros();
-    return { destino: p.get('destino') ?? '', categoria: p.get('categoria') ?? '', fecha: p.get('fecha') ?? '',
-      viajeros: p.has('viajeros') ? Number(p.get('viajeros')) : 1,
-      precioMaximo: Number(p.get('precioMaximo')) || undefined, duracion: p.get('duracion') ?? '', orden: p.get('orden') ?? '' };
+  private readonly destinosRepo = inject(DestinosRepository);
+  private readonly recarga = new BehaviorSubject<void>(undefined);
+  readonly formFiltros = new FormGroup({
+    destinoId: new FormControl('', { nonNullable: true }),
+    precioMin: new FormControl<number | null>(null, Validators.min(0)),
+    precioMax: new FormControl<number | null>(null, Validators.min(0))
   });
-  readonly soloFavoritos = computed(() => this.parametros().get('favoritos') === '1');
-  readonly contexto = computed(() => ({ ...this.filtros(), favoritos: this.soloFavoritos() ? '1' : undefined }));
-  readonly estado = toSignal(this.route.queryParamMap.pipe(switchMap(p => {
-    const filtros: FiltrosPaquetes = { destino: p.get('destino') ?? '', categoria: p.get('categoria') ?? '', fecha: p.get('fecha') ?? '', viajeros: p.has('viajeros') ? Number(p.get('viajeros')) : 1, precioMaximo: Number(p.get('precioMaximo')) || undefined, duracion: p.get('duracion') ?? '', orden: p.get('orden') ?? '' };
-    return this.repo.listar(filtros).pipe(
-      map(paquetes => ({ cargando: false, error: false, paquetes })),
-      catchError(() => of({ cargando: false, error: true, paquetes: [] as Paquete[] })),
-      startWith({ cargando: true, error: false, paquetes: [] as Paquete[] })
-    );
-  })), { initialValue: { cargando: true, error: false, paquetes: [] as Paquete[] } });
-  readonly resultados = computed(() => this.estado().paquetes.filter(p => !this.soloFavoritos() || this.favoritos.ids().includes(p.id)));
-  actualizar(clave: string, valor: string) { void this.router.navigate([], { relativeTo: this.route, queryParams: { [clave]: valor || null }, queryParamsHandling: 'merge' }); }
-  limpiar() { void this.router.navigate(['/paquetes']); }
-  reintentar() { void this.router.navigate([], { relativeTo: this.route, queryParams: { actualizar: Date.now() }, queryParamsHandling: 'merge' }); }
+
+  readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  // Carga los destinos activos públicos desde /api/public/destinos.
+  readonly destinos = toSignal(this.destinosRepo.listarPublicos().pipe(catchError(() => of([]))), { initialValue: [] });
+  readonly filtros = computed<PaquetePublicoFiltroRequest>(() => this.leerFiltros(this.parametros()));
+  readonly contexto = computed(() => {
+    const f = this.filtros();
+    return {
+      buscar: f.buscar,
+      destinoId: f.destinoId,
+      precioMin: f.precioMin,
+      precioMax: f.precioMax
+    };
+  });
+
+  readonly estado = toSignal(combineLatest([this.route.queryParamMap, this.recarga]).pipe(
+    tap(([params]) => {
+      const filtros = this.leerFiltros(params);
+      this.formFiltros.reset({ destinoId: filtros.destinoId ? String(filtros.destinoId) : '', precioMin: filtros.precioMin ?? null, precioMax: filtros.precioMax ?? null });
+    }),
+    switchMap(([params]) => this.repo.listarPublicos(this.leerFiltros(params)).pipe(
+      tap(datos => {
+        if (datos.page > 0 && datos.page >= datos.totalPages) void this.irPagina(Math.max(0, datos.totalPages - 1), true);
+      }),
+      map(datos => ({ cargando: false, error: '', datos })),
+      catchError(error => of({ cargando: false, error: mensajeErrorApi(error, 'No pudimos cargar las experiencias.'), datos: paginaVacia })),
+      startWith(estadoInicial)
+    ))
+  ), { initialValue: estadoInicial });
+
+  readonly resultados = computed(() => this.estado().datos.content);
+  readonly inicio = computed(() => this.estado().datos.content.length ? this.estado().datos.page * this.estado().datos.size + 1 : 0);
+  readonly fin = computed(() => this.inicio() ? this.inicio() + this.estado().datos.content.length - 1 : 0);
+
+  private leerFiltros(p: ParamMap): PaquetePublicoFiltroRequest {
+    const pagina = Number(p.get('pagina') ?? 1);
+    const destino = Number(p.get('destinoId'));
+    const minRaw = p.get('precioMin');
+    const maxRaw = p.get('precioMax');
+    const precioMin = minRaw !== null && minRaw !== '' && Number.isFinite(Number(minRaw)) && Number(minRaw) >= 0 ? Number(minRaw) : undefined;
+    const precioMax = maxRaw !== null && maxRaw !== '' && Number.isFinite(Number(maxRaw)) && Number(maxRaw) >= 0 ? Number(maxRaw) : undefined;
+    return {
+      buscar: p.get('buscar')?.trim().slice(0, 150) || undefined,
+      destinoId: Number.isSafeInteger(destino) && destino > 0 ? destino : undefined,
+      precioMin,
+      precioMax: precioMin !== undefined && precioMax !== undefined && precioMax < precioMin ? precioMin : precioMax,
+      page: Number.isSafeInteger(pagina) && pagina >= 1 ? pagina - 1 : 0,
+      size: tamanoPagina
+    };
+  }
+
+  aplicarFiltros() {
+    if (this.formFiltros.invalid) return;
+    const filtros = this.formFiltros.getRawValue();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { destinoId: filtros.destinoId || null, precioMin: filtros.precioMin, precioMax: filtros.precioMax, pagina: null },
+      queryParamsHandling: 'merge'
+    });
+  }
+
+  irPagina(page: number, replaceUrl = false) {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { pagina: page > 0 ? page + 1 : null },
+      queryParamsHandling: 'merge',
+      replaceUrl
+    });
+  }
+
+  limpiar() {
+    this.formFiltros.reset();
+    void this.router.navigate(['/paquetes']);
+  }
+  reintentar() { this.recarga.next(); }
 }

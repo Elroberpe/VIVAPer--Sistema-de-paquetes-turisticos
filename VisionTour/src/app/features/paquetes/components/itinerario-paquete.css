@@ -1,0 +1,9 @@
+:host { display: block; }
+.itinerary-list { list-style: none; padding: 0; margin: 0; }
+.itinerary-list li { position: relative; display: flex; align-items: flex-start; gap: var(--space-md); padding-bottom: var(--space-lg); }
+.itinerary-list li:last-child { padding-bottom: 0; }
+.itinerary-list li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; border-left: 1px solid var(--color-border-subtle); }
+.day-number { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--radius-full); background: var(--color-subtle); color: var(--color-action-readable); font-size: var(--type-label-sm-size); font-weight: 700; }
+.itinerary-list h3 { font-size: var(--type-body-sm-size); font-weight: 700; margin: 0 0 var(--space-xs); }
+.itinerary-list p, .section-empty { color: var(--color-text-muted); font-size: var(--type-body-sm-size); margin: 0; overflow-wrap: anywhere; }
+.itinerary-list p { white-space: pre-line; }

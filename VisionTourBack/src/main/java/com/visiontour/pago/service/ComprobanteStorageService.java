@@ -1,303 +1,253 @@
 package com.visiontour.pago.service;
 
-import com.visiontour.pago.exception.ComprobanteInvalidoException;
-import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
-import java.util.UUID;
+import com.visiontour.common.exception.ArchivoDemasiadoGrandeException;
+import com.visiontour.common.exception.FormatoArchivoNoSoportadoException;
+import com.visiontour.common.exception.RecursoNoEncontradoException;
+import com.visiontour.common.exception.SolicitudInvalidaException;
+import com.visiontour.pago.dto.ComprobanteArchivoResponse;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.Iterator;
 import java.util.Locale;
-
+import java.util.Map;
+import java.util.UUID;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-
+/**
+ * Servicio encargado de validar, almacenar de forma privada y recuperar imágenes de comprobantes.
+ */
 @Service
 public class ComprobanteStorageService {
-    private static final long TAMANO_MAXIMO = 5L * 1024 * 1024;
-    private static final System.Logger LOGGER =
-            System.getLogger(ComprobanteStorageService.class.getName());
 
-    private final Path directorio;
+    private static final Logger log = LoggerFactory.getLogger(ComprobanteStorageService.class);
 
-    public ComprobanteStorageService(
-            @Value("${app.pagos.storage-dir}") String rutaDirectorio) {
+    // Límite máximo estricto de 5 MiB por comprobante.
+    public static final long MAX_TAMANO_BYTES = 5L * 1024 * 1024;
 
-        this.directorio = Path.of(rutaDirectorio)
-                .toAbsolutePath()
-                .normalize();
+    private static final Map<String, String> EXTENSION_A_FORMATO_CANONICO = Map.of(
+            "jpg", "jpg",
+            "jpeg", "jpg",
+            "png", "png",
+            "webp", "webp"
+    );
+
+    private static final Map<String, String> FORMATO_A_MIME = Map.of(
+            "jpg", "image/jpeg",
+            "png", "image/png",
+            "webp", "image/webp"
+    );
+
+    private final Path storageDir;
+
+    public ComprobanteStorageService(@Value("${app.pagos.storage-dir}") String storageDir) {
+        this.storageDir = Paths.get(storageDir).toAbsolutePath().normalize();
     }
-    private void validarArchivo(MultipartFile archivo) {
 
+    /**
+     * Valida tamaño, extensión, MIME y decodificación real de la imagen; guarda con nombre UUID
+     * y registra limpieza automática si la transacción no llega a confirmarse.
+     */
+    public String guardar(MultipartFile archivo) {
         if (archivo == null || archivo.isEmpty()) {
-            throw new ComprobanteInvalidoException(
-                    "Debes adjuntar un comprobante.");
+            throw new SolicitudInvalidaException("El comprobante de pago es obligatorio y no puede estar vacío.");
+        }
+        if (archivo.getSize() > MAX_TAMANO_BYTES) {
+            throw new ArchivoDemasiadoGrandeException("El comprobante supera el tamaño máximo permitido de 5 MiB.");
         }
 
-        if (archivo.getSize() > TAMANO_MAXIMO) {
-            throw new ComprobanteInvalidoException(
-                    "El comprobante no puede superar los 5 MiB.");
-        }
-    }
-    private String obtenerExtension(MultipartFile archivo) {
-
-        String nombre = archivo.getOriginalFilename();
-
-        if (nombre == null || nombre.isBlank()) {
-            throw new ComprobanteInvalidoException(
-                    "El archivo debe tener una extensión válida.");
+        String extensionDeclarada = extraerExtension(archivo.getOriginalFilename());
+        String formatoEsperado = EXTENSION_A_FORMATO_CANONICO.get(extensionDeclarada);
+        if (formatoEsperado == null) {
+            throw new FormatoArchivoNoSoportadoException(
+                    "Formato de archivo no permitido. Solo se aceptan imágenes JPG, PNG o WEBP.");
         }
 
-        int punto = nombre.lastIndexOf('.');
-
-        if (punto < 0) {
-            throw new ComprobanteInvalidoException(
-                    "El archivo no tiene extensión.");
+        String mimeDeclarado = normalizarMime(archivo.getContentType());
+        String mimeEsperado = FORMATO_A_MIME.get(formatoEsperado);
+        if (!mimeEsperado.equals(mimeDeclarado)) {
+            throw new FormatoArchivoNoSoportadoException(
+                    "El tipo MIME del archivo no coincide con un formato de imagen permitido.");
         }
 
-        return nombre.substring(punto).toLowerCase(Locale.ROOT);
-    }
-    private void validarExtension(String extension) {
-
-        if (!extension.equals(".jpg")
-                && !extension.equals(".jpeg")
-                && !extension.equals(".png")
-                && !extension.equals(".webp")) {
-
-            throw new ComprobanteInvalidoException(
-                    "Formato no permitido. Usa JPG, PNG o WEBP.");
+        byte[] contenido = leerBytes(archivo);
+        if (contenido.length == 0) {
+            throw new SolicitudInvalidaException("El comprobante de pago no puede estar vacío.");
         }
-    }
-    private void validarMime(String extension, MultipartFile archivo) {
-
-        String tipoMime = archivo.getContentType();
-
-        String mimeEsperado = switch (extension) {
-            case ".jpg", ".jpeg" -> "image/jpeg";
-            case ".png" -> "image/png";
-            case ".webp" -> "image/webp";
-            default -> throw new ComprobanteInvalidoException(
-                    "Formato no permitido.");
-        };
-
-        if (tipoMime == null
-                || !mimeEsperado.equalsIgnoreCase(tipoMime.strip())) {
-
-            throw new ComprobanteInvalidoException(
-                    "El tipo MIME del comprobante no es válido.");
+        if (contenido.length > MAX_TAMANO_BYTES) {
+            throw new ArchivoDemasiadoGrandeException("El comprobante supera el tamaño máximo permitido de 5 MiB.");
         }
-    }
-    private void validarContenido(MultipartFile archivo, String extension) {
+
+        // Validamos la estructura binaria real con ImageIO para evitar extensiones o MIMEs falsos.
+        String formatoReal = validarContenidoReal(contenido);
+        if (!formatoEsperado.equals(formatoReal)) {
+            throw new FormatoArchivoNoSoportadoException(
+                    "El contenido real de la imagen no corresponde al formato declarado.");
+        }
+
+        String nombreArchivo = UUID.randomUUID() + "." + formatoReal;
+        Path destino = resolverRutaSegura(nombreArchivo);
 
         try {
-            byte[] contenido = archivo.getBytes();
-
-            try (ImageInputStream entrada = ImageIO.createImageInputStream(
-                    new ByteArrayInputStream(contenido))) {
-
-                if (entrada == null) {
-                    throw new ComprobanteInvalidoException(
-                            "El archivo no contiene una imagen válida.");
-                }
-
-                Iterator<ImageReader> lectores = ImageIO.getImageReaders(entrada);
-
-                if (!lectores.hasNext()) {
-                    throw new ComprobanteInvalidoException(
-                            "No se reconoce el formato de la imagen.");
-                }
-
-                ImageReader lector = lectores.next();
-
-                try {
-                    lector.setInput(entrada);
-
-                    String formato = lector.getFormatName()
-                            .toLowerCase(Locale.ROOT);
-
-                    String formatoEsperado = switch (extension) {
-                        case ".jpg", ".jpeg" -> "jpeg";
-                        case ".png" -> "png";
-                        case ".webp" -> "webp";
-                        default -> "";
-                    };
-
-                    if (!formato.equals(formatoEsperado)
-                            && !(formato.equals("jpg")
-                            && formatoEsperado.equals("jpeg"))) {
-
-                        throw new ComprobanteInvalidoException(
-                                "La extensión no coincide con el contenido de la imagen.");
-                    }
-
-                    BufferedImage imagen = lector.read(0);
-
-                    if (imagen == null
-                            || imagen.getWidth() <= 0
-                            || imagen.getHeight() <= 0) {
-
-                        throw new ComprobanteInvalidoException(
-                                "La imagen está dañada o no es válida.");
-                    }
-
-                } finally {
-                    lector.dispose();
-                }
-            }
-
-        } catch (IOException e) {
-            throw new ComprobanteInvalidoException(
-                    "No se pudo leer la imagen. Comprueba que no esté dañada.");
-        }
-    }
-
-    public String guardar(MultipartFile archivo) {
-
-        validarArchivo(archivo);
-
-        String extension = obtenerExtension(archivo);
-
-        validarExtension(extension);
-        validarMime(extension, archivo);
-        validarContenido(archivo, extension);
-
-        String extensionFinal = extension.equals(".jpeg")
-                ? ".jpg"
-                : extension;
-
-        String nombreArchivo = UUID.randomUUID() + extensionFinal;
-
-        Path destino = directorio.resolve(nombreArchivo).normalize();
-
-        if (!destino.startsWith(directorio)) {
-            throw new ComprobanteInvalidoException(
-                    "La ruta del archivo no es válida.");
+            Files.createDirectories(storageDir);
+            // CREATE_NEW asegura que nunca se sobrescriba un comprobante previo.
+            Files.write(destino, contenido, StandardOpenOption.CREATE_NEW);
+        } catch (IOException ex) {
+            limpiarArchivoSilencioso(destino, nombreArchivo);
+            throw new IllegalStateException("No se pudo almacenar el comprobante de pago.", ex);
         }
 
-        boolean archivoCreado = false;
-
-        try (
-                var entrada = archivo.getInputStream();
-                var salida = Files.newOutputStream(
-                        destino,
-                        StandardOpenOption.CREATE_NEW,
-                        StandardOpenOption.WRITE
-                )
-        ) {
-            archivoCreado = true;
-            entrada.transferTo(salida);
-
-        } catch (IOException e) {
-
-            if (archivoCreado) {
-                try {
-                    Files.deleteIfExists(destino);
-                } catch (IOException errorLimpieza) {
-                    LOGGER.log(
-                            System.Logger.Level.WARNING,
-                            "No se pudo limpiar un comprobante incompleto.",
-                            errorLimpieza
-                    );
-                }
-            }
-
-            throw new ComprobanteInvalidoException(
-                    "No se pudo guardar el comprobante.");
-        }
-
-        registrarLimpiezaAlRevertir(destino);
-
+        // Si falla el commit SQL posterior, eliminamos el archivo recién creado para no dejar huérfanos.
+        registrarCompensacionRollback(destino, nombreArchivo);
         return nombreArchivo;
     }
 
-    public Resource obtener(String nombreArchivo) throws IOException {
-
-        if (nombreArchivo == null || nombreArchivo.isBlank()) {
-            throw new IOException("Nombre de archivo no válido.");
+    /**
+     * Recupera el recurso binario y el tipo MIME fijo derivado de la extensión canónica almacenada.
+     */
+    public ComprobanteArchivoResponse cargar(String rutaArchivo) {
+        if (rutaArchivo == null || rutaArchivo.isBlank()) {
+            throw new RecursoNoEncontradoException("El comprobante solicitado no tiene un archivo asociado.");
         }
 
-        String patron = "^[0-9a-fA-F-]{36}\\.(jpg|png|webp)$";
-
-        if (!nombreArchivo.matches(patron)) {
-            throw new IOException("Nombre de archivo no válido.");
+        Path archivo = resolverRutaSegura(rutaArchivo);
+        if (!Files.exists(archivo) || !Files.isRegularFile(archivo) || !Files.isReadable(archivo)) {
+            throw new RecursoNoEncontradoException("No se encontró el archivo del comprobante solicitado.");
         }
 
-        Path archivo = directorio.resolve(nombreArchivo).normalize();
-
-        if (!archivo.startsWith(directorio)
-                || !Files.isRegularFile(archivo)
-                || !Files.isReadable(archivo)) {
-
-            throw new IOException("El comprobante no existe o no está disponible.");
+        String extension = extraerExtension(archivo.getFileName().toString());
+        String formato = EXTENSION_A_FORMATO_CANONICO.get(extension);
+        String mime = formato == null ? null : FORMATO_A_MIME.get(formato);
+        if (mime == null) {
+            throw new FormatoArchivoNoSoportadoException("El archivo almacenado tiene un formato no soportado.");
         }
 
-        Resource recurso = new UrlResource(archivo.toUri());
-
-        if (!recurso.exists() || !recurso.isReadable()) {
-            throw new IOException("No se puede leer el comprobante.");
-        }
-
-        return recurso;
+        return new ComprobanteArchivoResponse(new FileSystemResource(archivo), mime);
     }
-    public String obtenerMime(String nombreArchivo) {
 
-        if (nombreArchivo == null || nombreArchivo.isBlank()) {
-            throw new ComprobanteInvalidoException(
-                    "Nombre de archivo no válido.");
+    private byte[] leerBytes(MultipartFile archivo) {
+        try {
+            return archivo.getBytes();
+        } catch (IOException ex) {
+            throw new SolicitudInvalidaException("No se pudo leer el archivo del comprobante enviado.");
         }
+    }
 
-        String extension = nombreArchivo.substring(
-                nombreArchivo.lastIndexOf('.') + 1
-        ).toLowerCase(Locale.ROOT);
+    private String validarContenidoReal(byte[] contenido) {
+        try (ImageInputStream inputStream = ImageIO.createImageInputStream(new ByteArrayInputStream(contenido))) {
+            if (inputStream == null) {
+                throw new SolicitudInvalidaException("El comprobante está corrupto o no es una imagen válida.");
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(inputStream);
+            if (!readers.hasNext()) {
+                throw new SolicitudInvalidaException("El comprobante está corrupto o no es una imagen decodificable.");
+            }
 
-        return switch (extension) {
-            case "jpg", "jpeg" -> "image/jpeg";
-            case "png" -> "image/png";
-            case "webp" -> "image/webp";
-            default -> throw new ComprobanteInvalidoException(
-                    "Formato de comprobante no permitido.");
+            ImageReader reader = readers.next();
+            try {
+                String formatoDetectado = normalizarFormatoImageIo(reader.getFormatName());
+                if (formatoDetectado == null) {
+                    throw new FormatoArchivoNoSoportadoException(
+                            "El formato real de la imagen no está permitido. Use JPG, PNG o WEBP.");
+                }
+                try {
+                    reader.setInput(inputStream, true, true);
+                    BufferedImage imagen = reader.read(0);
+                    if (imagen == null || imagen.getWidth() <= 0 || imagen.getHeight() <= 0) {
+                        throw new SolicitudInvalidaException(
+                                "El comprobante está corrupto o no contiene una imagen válida.");
+                    }
+                    return formatoDetectado;
+                } catch (IOException | RuntimeException ex) {
+                    if (ex instanceof SolicitudInvalidaException invalida) {
+                        throw invalida;
+                    }
+                    throw new SolicitudInvalidaException("El comprobante está corrupto o no pudo decodificarse.");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException ex) {
+            throw new SolicitudInvalidaException("No se pudo analizar la imagen del comprobante.");
+        }
+    }
+
+    private String normalizarFormatoImageIo(String formatName) {
+        if (formatName == null) {
+            return null;
+        }
+        String normalizado = formatName.trim().toLowerCase(Locale.ROOT);
+        return switch (normalizado) {
+            case "jpeg", "jpg" -> "jpg";
+            case "png" -> "png";
+            case "webp" -> "webp";
+            default -> null;
         };
     }
-    private void registrarLimpiezaAlRevertir(Path destino) {
 
+    private String extraerExtension(String nombreArchivo) {
+        if (nombreArchivo == null || nombreArchivo.isBlank()) {
+            return "";
+        }
+        String soloNombre = Paths.get(nombreArchivo).getFileName().toString();
+        int indicePunto = soloNombre.lastIndexOf('.');
+        if (indicePunto < 0 || indicePunto == soloNombre.length() - 1) {
+            return "";
+        }
+        return soloNombre.substring(indicePunto + 1).trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizarMime(String contentType) {
+        if (contentType == null) {
+            return "";
+        }
+        int separador = contentType.indexOf(';');
+        String limpio = separador >= 0 ? contentType.substring(0, separador) : contentType;
+        return limpio.trim().toLowerCase(Locale.ROOT);
+    }
+
+    // Evita path traversal asegurando que la ruta final permanezca dentro de storageDir.
+    private Path resolverRutaSegura(String nombreRelativo) {
+        Path resuelto = storageDir.resolve(nombreRelativo).normalize();
+        if (!resuelto.startsWith(storageDir) || resuelto.equals(storageDir)) {
+            throw new SolicitudInvalidaException("La ruta del comprobante es inválida.");
+        }
+        return resuelto;
+    }
+
+    private void registrarCompensacionRollback(Path destino, String nombreArchivo) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
-
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-
-                    @Override
-                    public void afterCompletion(int status) {
-
-                        if (status != STATUS_COMMITTED) {
-
-                            try {
-                                Files.deleteIfExists(destino);
-
-                            } catch (IOException e) {
-
-                                LOGGER.log(
-                                        System.Logger.Level.WARNING,
-                                        "No se pudo limpiar un comprobante tras un rollback.",
-                                        e
-                                );
-                            }
-                        }
-                    }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    limpiarArchivoSilencioso(destino, nombreArchivo);
                 }
-        );
+            }
+        });
     }
 
+    private void limpiarArchivoSilencioso(Path archivo, String nombreArchivo) {
+        try {
+            Files.deleteIfExists(archivo);
+        } catch (IOException ex) {
+            log.warn("No se pudo limpiar el archivo huérfano del comprobante {} tras fallo o rollback.", nombreArchivo, ex);
+        }
+    }
 }

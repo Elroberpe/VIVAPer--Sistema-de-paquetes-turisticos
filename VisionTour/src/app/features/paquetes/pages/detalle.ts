@@ -1,48 +1,152 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { AuthSessionService } from '../../../core/auth/auth-session.service';
+import { mensajeErrorApi } from '../../../core/http/api-error';
 import { PaquetesRepository } from '../data-access/paquetes.repository';
-import { Paquete } from '../models/paquete';
-import { AlertasService } from '../../../core/services/alertas.service';
-import { FavoritosService } from '../../../core/services/favoritos.service';
+import { PaqueteDetallePublicoResponse, SalidaProgramadaResponse } from '../models/paquete-api';
+import { ServiciosIncluidos } from '../components/servicios-incluidos';
+import { ItinerarioPaquete } from '../components/itinerario-paquete';
 
-@Component({ selector: 'vp-detalle', imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule], templateUrl: './detalle.html', styleUrl: './detalle.css' })
+const estadoInicial = {
+  cargando: true,
+  error: '',
+  noDisponible: false,
+  paquete: null as PaqueteDetallePublicoResponse | null
+};
+
+@Component({
+  selector: 'vp-detalle',
+  imports: [RouterLink, CurrencyPipe, DatePipe, ReactiveFormsModule, ServiciosIncluidos, ItinerarioPaquete],
+  templateUrl: './detalle.html',
+  styleUrl: './detalle.css'
+})
 export class Detalle {
   private readonly route = inject(ActivatedRoute);
   private readonly repo = inject(PaquetesRepository);
-  private readonly alertas = inject(AlertasService);
+  private readonly router = inject(Router);
+  private readonly recarga = new BehaviorSubject<void>(undefined);
+
+  readonly auth = inject(AuthSessionService);
   readonly contexto = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
-  readonly favoritos = inject(FavoritosService);
-  readonly estado = toSignal(this.route.paramMap.pipe(switchMap(p => this.repo.obtenerPorSlug(p.get('slug') ?? '').pipe(
-    map(paquete => ({ cargando: false, error: false, paquete })),
-    catchError(() => of({ cargando: false, error: true, paquete: undefined })),
-    startWith({ cargando: true, error: false, paquete: undefined as Paquete | undefined })
-  ))), { initialValue: { cargando: true, error: false, paquete: undefined as Paquete | undefined } });
-  readonly form = inject(FormBuilder).nonNullable.group({ salidaId: ['', Validators.required], viajeros: [1, [Validators.required, Validators.min(1), Validators.max(8)]] });
+
+  readonly imagenFallida = signal(false);
+  readonly seccion = signal<'itinerario' | 'servicios'>('itinerario');
+  readonly secciones = [
+    { id: 'itinerario', titulo: 'Itinerario', icono: 'bi-calendar2-week' },
+    { id: 'servicios', titulo: 'Servicios incluidos', icono: 'bi-layers' }
+  ] as const;
+  readonly salidaSeleccionadaId = signal<number | null>(null);
+
+  readonly estado = toSignal(combineLatest([this.route.paramMap, this.recarga]).pipe(
+    switchMap(([params]) => {
+      const rawId = params.get('id') ?? '';
+      const id = Number(rawId);
+      if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0) {
+        return of({ ...estadoInicial, cargando: false, noDisponible: true });
+      }
+      return this.repo.detallePublico(id).pipe(
+        map(paquete => ({ cargando: false, error: '', noDisponible: false, paquete })),
+        catchError(error => {
+          const noDisponible = error instanceof HttpErrorResponse && error.status === 404;
+          return of({
+            cargando: false,
+            error: noDisponible ? '' : mensajeErrorApi(error, 'No pudimos cargar esta experiencia.'),
+            noDisponible,
+            paquete: null
+          });
+        }),
+        startWith(estadoInicial)
+      );
+    })
+  ), { initialValue: estadoInicial });
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    cantidadPersonas: [1, [Validators.required, Validators.min(1), Validators.pattern(/^[0-9]+$/)]]
+  });
+
   private readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
-  readonly salida = computed(() => this.estado().paquete?.salidas.find(s => s.id === this.valores().salidaId));
-  readonly total = computed(() => (this.salida()?.precioCentimos ?? 0) * (this.valores().viajeros ?? 1));
-  readonly cuposSuficientes = computed(() => (this.salida()?.cupos ?? 0) >= (this.valores().viajeros ?? 1));
+
+  readonly salidaSeleccionada = computed(() => {
+    const salidas = this.estado().paquete?.salidas ?? [];
+    const id = this.salidaSeleccionadaId();
+    return salidas.find(s => s.id === id && s.permiteReservar) ?? null;
+  });
+  readonly haySalidasDisponibles = computed(() => this.estado().paquete?.salidas.some(s => s.permiteReservar) ?? false);
+
+  readonly totalCalculado = computed(() => {
+    const precio = this.estado().paquete?.precio ?? 0;
+    const personas = Number(this.valores().cantidadPersonas ?? 0);
+    return Number.isSafeInteger(personas) && personas > 0 ? precio * personas : 0;
+  });
+
   constructor() {
+    const salidaId = Number(this.route.snapshot.queryParamMap.get('salidaId'));
+    const personas = Number(this.route.snapshot.queryParamMap.get('personas'));
+    if (Number.isSafeInteger(salidaId) && salidaId > 0) this.salidaSeleccionadaId.set(salidaId);
+    if (Number.isSafeInteger(personas) && personas > 0) this.form.controls.cantidadPersonas.setValue(personas);
+
     effect(() => {
       const paquete = this.estado().paquete;
-      const parametros = this.contexto();
-      const cantidad = Number(parametros['viajeros']);
-      const salida = paquete?.salidas.find(s => s.fecha === parametros['fecha'] && s.cupos > 0);
-      this.form.setValue({ salidaId: salida?.id ?? '', viajeros: Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 8 ? cantidad : 1 });
+      this.imagenFallida.set(false);
+      if (!paquete) {
+        if (!this.estado().cargando) this.salidaSeleccionadaId.set(null);
+        return;
+      }
+      const actualId = this.salidaSeleccionadaId();
+      const sigueDisponible = paquete.salidas.some(s => s.id === actualId && s.permiteReservar);
+      this.salidaSeleccionadaId.set(sigueDisponible ? actualId : null);
+    });
+
+    effect(() => {
+      const salida = this.salidaSeleccionada();
+      const actual = this.form.controls.cantidadPersonas.value;
+      if (salida && actual > salida.cuposDisponibles) {
+        this.form.controls.cantidadPersonas.setValue(Math.max(1, salida.cuposDisponibles));
+      }
     });
   }
-  revisar() {
-    if (this.form.invalid || !this.cuposSuficientes()) { this.form.markAllAsTouched(); return; }
-    const p = this.estado().paquete;
-    const salida = this.salida();
-    if (!p || !salida) return;
-    const importe = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(this.total() / 100);
-    const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${salida.fecha}T12:00:00Z`));
-    const viajeros = this.form.controls.viajeros.value;
-    void this.alertas.informar('Tu viaje de prueba', `${p.titulo} · Salida: ${fecha} · ${viajeros} ${viajeros === 1 ? 'viajero' : 'viajeros'} · Total: ${importe}. Este es un resumen ilustrativo. El formulario de reserva y el pago simulado se implementarán en la siguiente etapa.`);
+
+  navegarSecciones(event: KeyboardEvent) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const actual = this.secciones.findIndex(s => s.id === this.seccion());
+    const indice = event.key === 'Home' ? 0 : event.key === 'End' ? this.secciones.length - 1 : (actual + (event.key === 'ArrowRight' ? 1 : -1) + this.secciones.length) % this.secciones.length;
+    const seccion = this.secciones[indice].id;
+    this.seccion.set(seccion);
+    (event.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(`#detalle-tab-${seccion}`)?.focus();
+  }
+
+  etiquetaSalida(salida: SalidaProgramadaResponse): string {
+    if (salida.permiteReservar) return 'Disponible';
+    if (salida.cuposDisponibles === 0) return 'Agotado';
+    return 'Reservas cerradas';
+  }
+
+  seleccionarSalida(salida: SalidaProgramadaResponse) {
+    if (!salida.permiteReservar) return;
+    this.salidaSeleccionadaId.set(salida.id);
+  }
+
+  seleccionarSalidaPorId(valor: string) {
+    const salida = this.estado().paquete?.salidas.find(s => s.id === Number(valor));
+    if (salida) this.seleccionarSalida(salida);
+  }
+
+  continuarReserva() {
+    this.form.markAllAsTouched();
+    const paquete = this.estado().paquete;
+    const salida = this.salidaSeleccionada();
+    const personas = this.form.controls.cantidadPersonas.value;
+    if (!this.auth.esCliente() || !paquete || !salida || this.form.invalid || !Number.isSafeInteger(personas) || personas > salida.cuposDisponibles) return;
+    void this.router.navigate(['/paquetes', paquete.id, 'reservar'], { queryParams: { salidaId: salida.id, personas } });
+  }
+
+  reintentar() {
+    this.recarga.next();
   }
 }

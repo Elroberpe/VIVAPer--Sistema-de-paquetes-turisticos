@@ -1,0 +1,9 @@
+<header class="page-banner" aria-labelledby="banner-titulo">
+  <img class="banner-image" src="/images/cusco.jpg" alt="" width="1600" height="800" fetchpriority="high">
+  <div class="page-container banner-content">
+    <nav class="breadcrumb-nav" aria-label="Ruta de navegación"><a routerLink="/">Inicio</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span aria-current="page">{{ pagina() }}</span></nav>
+    <h1 class="page-heading" id="banner-titulo">{{ titulo() }}</h1>
+    <p class="page-description">{{ descripcion() }}</p>
+    <ng-content />
+  </div>
+</header>

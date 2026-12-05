@@ -6,20 +6,26 @@
     </a>
     <button class="menu-toggle" type="button" aria-controls="navegacion" [attr.aria-expanded]="abierto()" [attr.aria-label]="abierto() ? 'Cerrar menú' : 'Abrir menú'" (click)="abierto.set(!abierto())"><i class="bi" [class.bi-x-lg]="abierto()" [class.bi-list]="!abierto()" aria-hidden="true"></i></button>
     <nav id="navegacion" [class.is-open]="abierto()" aria-label="Navegación principal">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Inicio</a>
-      <a routerLink="/destinos" routerLinkActive="active" ariaCurrentWhenActive="page">Destinos</a>
-      <a routerLink="/paquetes" routerLinkActive="active" ariaCurrentWhenActive="page">Experiencias</a>
-      <a routerLink="/" fragment="como-funciona">Cómo funciona</a>
-      <a class="btn btn-brand header-cta" routerLink="/paquetes">Encuentra tu viaje <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-      <div class="customer-actions" role="group" aria-label="Acceso de clientes">
-        @if (auth.sesion(); as sesion) {
-          <vp-menu-cuenta class="align-start" [saliendo]="saliendo()" (perfil)="perfilModal.abrir()" (salir)="salir()">
-            <span class="customer-name"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Hola, {{ sesion.nombre.split(' ')[0] }}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></span>
-          </vp-menu-cuenta>
-        } @else {
-          <a class="btn customer-login" routerLink="/iniciar-sesion">Iniciar sesión</a>
-          <a class="btn customer-register" routerLink="/registrarse">Registrarse</a>
+      <div class="nav-links">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Inicio</a>
+        <a routerLink="/destinos" routerLinkActive="active" ariaCurrentWhenActive="page">Destinos</a>
+        <a routerLink="/paquetes" routerLinkActive="active" ariaCurrentWhenActive="page">Experiencias</a>
+        @if (auth.esCliente()) {
+          <a routerLink="/mis-reservas" routerLinkActive="active" ariaCurrentWhenActive="page">Mis reservas</a>
         }
+      </div>
+      <div class="nav-actions">
+        <a class="btn btn-brand header-cta" routerLink="/paquetes">Encuentra tu viaje <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        <div class="customer-actions" role="group" aria-label="Acceso de clientes">
+          @if (auth.sesion(); as sesion) {
+            <vp-menu-cuenta class="align-start" [saliendo]="saliendo()" [mostrarReservas]="auth.esCliente()" (perfil)="perfilModal.abrir()" (salir)="salir()">
+              <span class="customer-name"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Hola, {{ sesion.nombre.split(' ')[0] }}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></span>
+            </vp-menu-cuenta>
+          } @else {
+            <a class="btn customer-login" routerLink="/iniciar-sesion">Iniciar sesión</a>
+            <a class="btn customer-register" routerLink="/registrarse">Registrarse</a>
+          }
+        </div>
       </div>
     </nav>
   </div>

@@ -5,7 +5,11 @@ import localeEsPe from '@angular/common/locales/es-PE';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { PaquetesRepository } from './features/paquetes/data-access/paquetes.repository';
-import { PaquetesMockRepository } from './features/paquetes/data-access/paquetes-mock.repository';
+import { PaquetesApiRepository } from './features/paquetes/data-access/paquetes-api.repository';
+import { ReservasRepository } from './features/reservas/data-access/reservas.repository';
+import { ReservasApiRepository } from './features/reservas/data-access/reservas-api.repository';
+import { PagosRepository } from './features/reservas/data-access/pagos.repository';
+import { PagosApiRepository } from './features/reservas/data-access/pagos-api.repository';
 import { AuthRepository } from './features/auth/data-access/auth.repository';
 import { AuthApiRepository } from './features/auth/data-access/auth-api.repository';
 import { authInterceptor } from './core/auth/auth.interceptor';
@@ -22,7 +26,9 @@ registerLocaleData(localeEsPe);
 export const appConfig: ApplicationConfig = {
   providers: [
     { provide: LOCALE_ID, useValue: 'es-PE' },
-    { provide: PaquetesRepository, useClass: PaquetesMockRepository },
+    { provide: PaquetesRepository, useClass: PaquetesApiRepository },
+    { provide: ReservasRepository, useClass: ReservasApiRepository },
+    { provide: PagosRepository, useClass: PagosApiRepository },
     provideHttpClient(withInterceptors([authInterceptor]), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),
     { provide: AuthRepository, useClass: AuthApiRepository },
     { provide: AdminRepository, useClass: AdminMockRepository },

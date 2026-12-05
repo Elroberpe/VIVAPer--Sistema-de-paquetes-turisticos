@@ -64,8 +64,8 @@ export class GestionAdmin {
   readonly errorFormulario = signal('');
   readonly mensaje = signal('');
   form = new FormGroup<Record<string, FormControl<string>>>({});
-  readonly columnaSecundaria = computed(() => ({ usuarios: 'Correo electrónico', paquetes: 'Destino', destinos: 'Presentación', servicios: 'Proveedor', proveedores: 'Correo de contacto' })[this.seccion()]);
-  readonly columnaTercera = computed(() => ({ usuarios: 'Rol', paquetes: 'Desde / persona', destinos: 'Paquetes', servicios: 'Tarifa', proveedores: 'Ubicación' })[this.seccion()]);
+  readonly columnaSecundaria = computed(() => ({ usuarios: 'Correo electrónico', paquetes: 'Destino', destinos: 'Presentación', servicios: 'Proveedor', proveedores: 'Correo de contacto', reservas: 'Salida' })[this.seccion()]);
+  readonly columnaTercera = computed(() => ({ usuarios: 'Rol', paquetes: 'Desde / persona', destinos: 'Paquetes', servicios: 'Tarifa', proveedores: 'Ubicación', reservas: 'Total' })[this.seccion()]);
 
   filtrar(clave: string, valor: string) { void this.router.navigate([], { relativeTo: this.route, queryParams: { [clave]: valor || null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: clave === 'q' }); }
   irPagina(pagina: number) { void this.router.navigate([], { relativeTo: this.route, queryParams: { pagina }, queryParamsHandling: 'merge' }); }

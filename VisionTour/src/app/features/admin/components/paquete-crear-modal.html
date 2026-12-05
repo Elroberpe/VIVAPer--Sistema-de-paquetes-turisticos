@@ -1,0 +1,175 @@
+<dialog #modal class="record-dialog wizard-dialog" aria-labelledby="crear-paquete-titulo" (cancel)="cerrar($event)">
+  <div class="dialog-header">
+    <div>
+      <span class="management-eyebrow">PASO {{ paso() }} DE 3</span>
+      <h2 id="crear-paquete-titulo">Nuevo paquete turístico</h2>
+    </div>
+    <button class="dialog-close" type="button" aria-label="Cerrar asistente" [disabled]="guardando()" (click)="cerrar()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+
+  <div class="provider-tabs" role="tablist" aria-label="Pasos para crear paquete">
+    <button type="button" role="tab" [attr.aria-selected]="paso() === 1" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(1)">1. Información e imagen</button>
+    <button type="button" role="tab" [attr.aria-selected]="paso() === 2" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(2)">2. Servicios e itinerario</button>
+    <button type="button" role="tab" [attr.aria-selected]="paso() === 3" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(3)">3. Disponibilidad</button>
+  </div>
+
+  <div class="dialog-body">
+    @if (cargandoCatalogos()) {
+      <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando destinos y servicios…</div>
+    } @else if (errorCatalogos()) {
+      <div class="empty-state" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><p>{{ errorCatalogos() }}</p><button class="btn btn-outline-brand" type="button" (click)="cargarCatalogos()">Reintentar</button></div>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+        @if (paso() === 1) {
+          <div class="editor-fields">
+            <div class="field-wide">
+              <label class="form-label" for="paq-nombre">Nombre del paquete <span>*</span></label>
+              <input class="form-control" id="paq-nombre" type="text" maxlength="150" formControlName="nombre">
+              @if (form.controls.nombre.touched && form.controls.nombre.invalid) { <small class="field-error">Ingresa un nombre válido (máx. 150 caracteres).</small> }
+            </div>
+
+            <div class="field-wide">
+              <label class="form-label" for="paq-subtitulo">Subtítulo (opcional)</label>
+              <input class="form-control" id="paq-subtitulo" type="text" maxlength="150" formControlName="subtitulo">
+            </div>
+
+            <div>
+              <label class="form-label" for="paq-destino">Destino activo <span>*</span></label>
+              <select class="form-select" id="paq-destino" formControlName="destinoId">
+                <option value="">Selecciona un destino</option>
+                @for (d of destinos(); track d.idDestino) {
+                  <option [value]="d.idDestino">{{ d.nombre }}</option>
+                }
+              </select>
+              @if (form.controls.destinoId.touched && form.controls.destinoId.invalid) { <small class="field-error">Selecciona un destino activo.</small> }
+            </div>
+
+            <div>
+              <label class="form-label" for="paq-precio">Precio por persona (S/) <span>*</span></label>
+              <input class="form-control" id="paq-precio" type="number" min="0.01" step="0.01" formControlName="precio">
+              @if (form.controls.precio.touched && form.controls.precio.invalid) { <small class="field-error">Ingresa un precio positivo en soles.</small> }
+            </div>
+
+            <div>
+              <label class="form-label" for="paq-dias">Duración en días <span>*</span></label>
+              <input class="form-control" id="paq-dias" type="number" min="1" step="1" formControlName="duracionDias">
+              <small class="field-help">Equivale a <strong>{{ duracionNoches() }}</strong> {{ duracionNoches() === 1 ? 'noche' : 'noches' }}.</small>
+            </div>
+
+            <div>
+              <label class="form-label" for="paq-imagen">Imagen principal (JPG/PNG/WEBP ≤ 5 MiB) <span>*</span></label>
+              <input class="form-control" id="paq-imagen" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" (change)="seleccionarImagen($event)">
+              @if (errorImagen()) { <small class="field-error">{{ errorImagen() }}</small> }
+            </div>
+
+            @if (imagenPreview()) {
+              <div class="field-wide">
+                <img class="wizard-preview" [src]="imagenPreview()" alt="Vista previa del paquete">
+              </div>
+            }
+
+            <div class="field-wide">
+              <label class="form-label" for="paq-desc">Descripción <span>*</span></label>
+              <textarea class="form-control" id="paq-desc" rows="3" formControlName="descripcion"></textarea>
+              @if (form.controls.descripcion.touched && form.controls.descripcion.invalid) { <small class="field-error">Describe la experiencia turística.</small> }
+            </div>
+          </div>
+        }
+
+        @if (paso() === 2) {
+          <div class="wizard-step">
+            <div class="mb-4">
+              <h3 class="step-subtitle">Servicios de proveedores incluidos <span>*</span></h3>
+              @if (!proveedoresServicios().length) {
+                <p class="field-error">No hay asociaciones proveedor-servicio elegibles registradas.</p>
+              } @else {
+                <div class="service-options">
+                  @for (ps of proveedoresServicios(); track ps.proveedorServicioId) {
+                    <label class="service-option">
+                      <input type="checkbox" [checked]="serviciosSeleccionados().includes(ps.proveedorServicioId)" (change)="alternarServicio(ps.proveedorServicioId, $any($event.target).checked)">
+                      <span><strong>{{ ps.servicio }}</strong><small>Proveedor: {{ ps.proveedor }}</small></span>
+                    </label>
+                  }
+                </div>
+              }
+              @if (errorServicios()) { <small class="field-error">{{ errorServicios() }}</small> }
+            </div>
+
+            <div formArrayName="itinerario">
+              <h3 class="step-subtitle">Itinerario por día (1 a {{ form.controls.duracionDias.value }}) <span>*</span></h3>
+              <div class="itinerary-editor">
+                @for (grupo of itinerarioArray.controls; track $index) {
+                  <div class="itinerary-row" [formGroupName]="$index">
+                    <label class="form-label" [attr.for]="'iti-dia-' + $index">Día {{ $index + 1 }}</label>
+                    <textarea class="form-control" [id]="'iti-dia-' + $index" rows="2" formControlName="descripcion" placeholder="Describe las actividades del día…"></textarea>
+                    @if (grupo.get('descripcion')?.touched && grupo.get('descripcion')?.invalid) {
+                      <small class="field-error">La descripción del día {{ $index + 1 }} es obligatoria.</small>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (paso() === 3) {
+          <div class="wizard-step" formArrayName="salidas">
+            <div class="services-heading">
+              <h3 class="step-subtitle">Disponibilidad inicial <span>*</span></h3>
+              <button class="btn btn-outline-brand btn-sm" type="button" (click)="agregarSalida()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar disponibilidad</button>
+            </div>
+            <p class="field-help mb-3">Fecha mínima permitida: <strong>{{ fechaMinima() }}</strong> (hoy + 2 días). Sin fechas repetidas.</p>
+
+            <div class="salidas-editor">
+              @for (grupo of salidasArray.controls; track $index) {
+                <div class="salida-editor-row" [formGroupName]="$index">
+                  <div>
+                    <label class="form-label" [attr.for]="'sal-fecha-' + $index">Disponibilidad</label>
+                    <input class="form-control" [id]="'sal-fecha-' + $index" type="date" [min]="fechaMinima()" formControlName="fechaSalida">
+                  </div>
+                  <div>
+                    <label class="form-label" [attr.for]="'sal-cupos-' + $index">Cupos totales</label>
+                    <input class="form-control" [id]="'sal-cupos-' + $index" type="number" min="1" step="1" formControlName="cuposTotales">
+                  </div>
+                  <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="salidasArray.length <= 1" aria-label="Quitar disponibilidad" (click)="quitarSalida($index)">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              }
+            </div>
+            @if (errorSalidas()) { <p class="field-error mt-2" role="alert">{{ errorSalidas() }}</p> }
+          </div>
+        }
+
+        @if (error()) {
+          <div class="form-save-error" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div>
+              <span>{{ error() }}</span>
+              @for (item of listaErroresCampos(); track item[0]) {
+                <small class="d-block">{{ item[0] }}: {{ item[1] }}</small>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="dialog-footer wizard-footer">
+          @if (paso() > 1) {
+            <button class="btn btn-outline-brand" type="button" [disabled]="guardando()" (click)="irPaso(paso() === 3 ? 2 : 1)">Anterior</button>
+          } @else {
+            <button class="btn btn-outline-brand" type="button" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+          }
+
+          @if (paso() < 3) {
+            <button class="btn btn-primary" type="button" [disabled]="guardando()" (click)="irPaso(paso() === 1 ? 2 : 3)">Siguiente</button>
+          } @else {
+            <button class="btn btn-primary" type="submit" [disabled]="guardando()">
+              @if (guardando()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Publicando… }
+              @else { Crear y publicar paquete }
+            </button>
+          }
+        </div>
+      </form>
+    }
+  </div>
+</dialog>

@@ -1,0 +1,98 @@
+<section aria-labelledby="gestion-titulo">
+  <div class="management-heading">
+    <div>
+      <span class="management-eyebrow">RESERVAS Y PAGOS</span>
+      <h1 id="gestion-titulo">Reservas</h1>
+      <p>Verifica los comprobantes enviados por los viajeros, gestiona retenciones y resuelve casos excepcionales.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-brand" type="button" [disabled]="fuente().cargando" (click)="recargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>
+    </div>
+  </div>
+
+  <div class="records-card" [attr.aria-busy]="fuente().cargando">
+    <div class="records-heading">
+      <div>
+        <h2>Listado de reservas @if (!fuente().cargando && !fuente().error) { <span>{{ fuente().datos.totalElements }}</span> }</h2>
+        <p>Las reservas con indicador de revisión manual requieren resolución explícita.</p>
+      </div>
+    </div>
+
+    <div class="records-toolbar">
+      <div class="status-tabs" aria-label="Filtrar por estado de reserva">
+        <button type="button" [class.active]="estadoFiltro() === undefined" (click)="filtrarEstado('')">Todas</button>
+        @for (est of estadosFiltro; track est) {
+          <button type="button" [class.active]="estadoFiltro() === est" (click)="filtrarEstado(est)">{{ etiquetasReserva[est] }}</button>
+        }
+      </div>
+      <div class="search-and-filters">
+        <button class="filter-button" type="button" (click)="limpiar()">Limpiar</button>
+      </div>
+    </div>
+
+    @if (fuente().cargando) {
+      <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando reservas…</div>
+    } @else if (fuente().error) {
+      <div class="empty-state" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><h2>No pudimos cargar las reservas.</h2><p>{{ fuente().error }}</p><button class="btn btn-outline-brand" type="button" (click)="recargar()">Volver a intentar</button></div>
+    } @else if (!fuente().datos.content.length) {
+      <div class="empty-state"><i class="bi bi-calendar-check" aria-hidden="true"></i><h2>No encontramos reservas.</h2><p>Prueba otro estado o limpia el filtro activo.</p><button class="btn btn-outline-brand" type="button" (click)="limpiar()">Ver todas</button></div>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de reservas">
+        <table class="management-table">
+          <thead>
+            <tr>
+              <th scope="col">Reserva / Paquete</th>
+              <th scope="col">Disponibilidad</th>
+              <th scope="col">Personas</th>
+              <th scope="col">Total</th>
+              <th scope="col">Estado reserva</th>
+              <th scope="col">Estado pago</th>
+              <th scope="col">Revisión</th>
+              <th scope="col" class="actions-heading">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of fuente().datos.content; track r.id) {
+              <tr>
+                <td>
+                  <div class="record-primary">
+                    <span class="record-symbol">#{{ r.id }}</span>
+                    <div><strong>{{ r.paqueteNombre }}</strong><small>{{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small></div>
+                  </div>
+                </td>
+                <td><span class="secondary-cell">{{ r.fechaSalida }}</span></td>
+                <td><span class="secondary-cell">{{ r.cantidadPersonas }}</span></td>
+                <td><span class="price-cell">{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                <td><span class="status-pill" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span></td>
+                <td><span class="status-pill" [class]="clasePago(r.estadoPago)">{{ etiquetasPago[r.estadoPago] }}</span></td>
+                <td>
+                  @if (r.requiereRevisionManual) {
+                    <span class="manual-indicator"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
+                  } @else {
+                    <span class="secondary-cell">Ordinaria</span>
+                  }
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <a class="detail-action" [routerLink]="['/admin/reservas', r.id]" [attr.aria-label]="'Revisar reserva #' + r.id"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (!fuente().cargando && !fuente().error) {
+      <div class="table-footer">
+        <span role="status">Mostrando <strong>{{ inicio() }}–{{ fin() }}</strong> de <strong>{{ fuente().datos.totalElements }}</strong> reservas</span>
+        <nav class="pagination-controls" aria-label="Paginación de reservas">
+          <button type="button" aria-label="Página anterior" [disabled]="fuente().datos.page === 0" (click)="irPagina(fuente().datos.page - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+          <span aria-current="page">{{ fuente().datos.totalPages ? fuente().datos.page + 1 : 0 }}</span><span class="page-total">de {{ fuente().datos.totalPages }}</span>
+          <button type="button" aria-label="Página siguiente" [disabled]="fuente().datos.page + 1 >= fuente().datos.totalPages" (click)="irPagina(fuente().datos.page + 1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </nav>
+      </div>
+    }
+  </div>
+</section>

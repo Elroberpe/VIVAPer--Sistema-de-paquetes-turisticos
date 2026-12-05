@@ -1,4 +1,4 @@
-export type SeccionAdmin = 'usuarios' | 'paquetes' | 'destinos' | 'servicios' | 'proveedores';
+export type SeccionAdmin = 'usuarios' | 'paquetes' | 'destinos' | 'servicios' | 'proveedores' | 'reservas';
 export type RolAdmin = 'Administrador' | 'Operador';
 export interface UsuarioInterno { id: string; nombre: string; correo: string; rol: RolAdmin; estado: 'Activo' | 'Inactivo'; creadoEl: string; }
 export interface RegistroAdmin {

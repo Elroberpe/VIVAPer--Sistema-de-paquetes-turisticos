@@ -38,5 +38,4 @@ build/
 .env.*
 !.env.example
 *.log
-
-/storage/
+storage/

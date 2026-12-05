@@ -52,12 +52,11 @@ describe('Destinos para visitantes', () => {
     const request = await lista();
     expect(request.request.params.keys()).toEqual([]);
     const contenido = harness.routeNativeElement!;
-    const tarjeta = contenido.querySelector('.destination-feature')!;
+    const tarjeta = contenido.querySelector('vp-destino-card')!;
     expect(tarjeta.textContent).toContain(destino.nombre);
-    expect(tarjeta.textContent).toContain(destino.ubicacion);
     expect(tarjeta.textContent).toContain(destino.subtitulo);
     expect(tarjeta.textContent).not.toContain('Conoce los paisajes del norte.');
-    expect(tarjeta.querySelector('a.destination-link')?.getAttribute('href')).toBe('/destinos/37');
+    expect(tarjeta.querySelector('a.destination-card')?.getAttribute('href')).toBe('/destinos/37');
     expect(tarjeta.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Sin imagen de Destino real del norte');
     expect(contenido.querySelector('.admin-sidebar')).toBeNull();
     expect(contenido.querySelector('.customer-login')).not.toBeNull();
@@ -67,7 +66,7 @@ describe('Destinos para visitantes', () => {
   it('presenta todos los destinos recibidos sin imponer las seis filas del panel', async () => {
     await abrir();
     await lista(Array.from({ length: 7 }, (_, i) => ({ ...destino, idDestino: i + 1 })));
-    expect(harness.routeNativeElement!.querySelectorAll('.destination-feature')).toHaveLength(7);
+    expect(harness.routeNativeElement!.querySelectorAll('vp-destino-card')).toHaveLength(7);
     expect(harness.routeNativeElement!.querySelector('.pagination-controls')).toBeNull();
   });
 
@@ -91,7 +90,7 @@ describe('Destinos para visitantes', () => {
 
   it('navega desde la tarjeta hasta el detalle público y conserva el layout de visitantes', async () => {
     await abrir(); await lista();
-    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.destination-feature a.destination-link')!.click();
+    harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.destination-card')!.click();
     const request = await tomar(`${url}/37`);
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(destino); await renderizar();
@@ -159,45 +158,55 @@ describe('Destinos para visitantes', () => {
     await renderizar();
     await harness.navigateByUrl('/destinos');
     await lista([]);
-    expect(harness.routeNativeElement!.querySelector('.destination-feature')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('vp-destino-card')).toBeNull();
     expect(harness.routeNativeElement!.textContent).toContain('Pronto habrá nuevos destinos');
   });
 
-  it('muestra destinos reales en el inicio y mantiene los selectores de paquetes con sus IDs mock', async () => {
-    await abrir('/'); await lista();
+  it('muestra destinos reales en el inicio y conecta el buscador a los destinos públicos', async () => {
+    await abrir('/');
+    const reqsDestinos = http.match(url);
+    expect(reqsDestinos.length).toBeGreaterThanOrEqual(1);
+    reqsDestinos.forEach(r => { expect(r.request.headers.has('Authorization')).toBe(false); r.flush([destino]); });
+    http.expectOne(r => r.url === '/api/public/paquetes').flush({
+      content: [{ id: 10, nombre: 'Machu Picchu', subtitulo: 'Cusco', destino: 'Cusco', precio: 799, duracionDias: 2, duracionNoches: 1, imagenPrincipal: '/api/paquetes/10/imagen', estado: 'PUBLICADO' }],
+      page: 0, size: 3, totalElements: 1, totalPages: 1
+    });
+    await renderizar();
     const tarjeta = harness.routeNativeElement!.querySelector('.destination-grid .destination-card')!;
     expect(tarjeta.textContent).toContain(destino.nombre);
     expect(tarjeta.getAttribute('href')).toBe('/destinos/37');
     expect(harness.routeNativeElement!.querySelector('.hero-index')?.textContent).not.toContain('04 destinos');
-    await vi.waitFor(async () => {
-      await renderizar();
-      expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card').length).toBeGreaterThan(0);
-    });
+    expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card').length).toBeGreaterThan(0);
     const opciones = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLOptionElement>('#buscar-destino option')).map(opcion => opcion.value);
-    expect(opciones).toContain('ica');
-    expect(opciones).not.toContain('37');
+    expect(opciones).toContain('37');
     const buscador = harness.routeDebugElement!.query(By.directive(Buscador)).componentInstance as Buscador;
-    buscador.form.controls.destino.setValue('ica'); buscador.buscar();
+    buscador.form.controls.destinoId.setValue('37'); buscador.buscar();
     await renderizar();
-    expect(TestBed.inject(Router).url).toContain('/paquetes?destino=ica');
-    http.expectNone(url);
+    expect(TestBed.inject(Router).url).toContain('/paquetes?destinoId=37');
+    http.match(r => r.url === '/api/public/paquetes' || r.url === '/api/public/destinos').forEach(r =>
+      r.request.url === '/api/public/destinos' ? r.flush([destino]) : r.flush({ content: [], page: 0, size: 9, totalElements: 0, totalPages: 0 })
+    );
   });
 
-  it('mantiene los paquetes del inicio disponibles si falla la API pública y permite reintentar', async () => {
+  it('mantiene los paquetes del inicio disponibles si falla la API pública de destinos y permite reintentar', async () => {
     await abrir('/');
-    http.expectOne(url).flush({}, { status: 500, statusText: 'Server Error' });
-    await renderizar();
-    await vi.waitFor(async () => {
-      await renderizar();
-      expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card').length).toBeGreaterThan(0);
+    http.match(url).forEach(r => r.flush({}, { status: 500, statusText: 'Server Error' }));
+    http.expectOne(r => r.url === '/api/public/paquetes').flush({
+      content: [{ id: 10, nombre: 'Machu Picchu', subtitulo: 'Cusco', destino: 'Cusco', precio: 799, duracionDias: 2, duracionNoches: 1, imagenPrincipal: '/api/paquetes/10/imagen', estado: 'PUBLICADO' }],
+      page: 0, size: 3, totalElements: 1, totalPages: 1
     });
+    await renderizar();
+    expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card').length).toBeGreaterThan(0);
     const inicio = harness.routeDebugElement!.query(By.directive(Inicio)).componentInstance as Inicio;
     inicio.reintentarDestinos(); await lista();
     expect(harness.routeNativeElement!.querySelector('.destination-card')?.textContent).toContain(destino.nombre);
   });
 
   it('muestra el estado vacío de destinos en el inicio sin ocultar el buscador', async () => {
-    await abrir('/'); await lista([]);
+    await abrir('/');
+    http.match(url).forEach(r => r.flush([]));
+    http.expectOne(r => r.url === '/api/public/paquetes').flush({ content: [], page: 0, size: 3, totalElements: 0, totalPages: 0 });
+    await renderizar();
     expect(harness.routeNativeElement!.textContent).toContain('Pronto habrá nuevos destinos');
     expect(harness.routeNativeElement!.querySelector('vp-buscador')).not.toBeNull();
   });

@@ -45,5 +45,6 @@ export const SECCIONES_ADMIN: ConfigSeccion[] = [
     { clave: 'ciudad', etiqueta: 'Ciudad', tipo: 'text', requerido: true },
     { clave: 'tipo', etiqueta: 'Tipo de proveedor', tipo: 'select', requerido: true, opciones: opciones('Operador turístico', 'Transporte', 'Alojamiento') }, estado,
     { clave: 'descripcion', etiqueta: 'Descripción', tipo: 'textarea', ancho: true }
-  ] }
+  ] },
+  { id: 'reservas', titulo: 'Reservas', singular: 'reserva', nuevo: 'Nueva reserva', icono: 'bi-calendar-check', grupo: 'RESERVAS Y PAGOS', descripcion: 'Supervisa las reservas, verifica comprobantes de pago y resuelve los casos pendientes.', estados: ['PENDIENTE', 'OBSERVADA', 'CONFIRMADA', 'VENCIDA', 'CANCELADA'], campos: [] }
 ];

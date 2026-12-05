@@ -156,6 +156,8 @@ describe('Proveedores con la API', () => {
     expect(servicioEditor.dialog().nativeElement.open).toBe(false); expect(editor.dialog().nativeElement.open).toBe(true);
     expect(editor.form.controls.serviciosIds.value).toEqual([2, 1]);
     confirmar.mockResolvedValue(true); await harness.navigateByUrl('/admin/paquetes'); expect(TestBed.inject(Router).url).toBe('/admin/paquetes');
+    http.match('/api/admin/destinos').forEach(r => r.flush([]));
+    http.match(r => r.url === '/api/paquetes').forEach(r => r.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }));
   });
 
   it('valida Datos antes de avanzar y conserva datos y servicios hasta el único POST final', async () => {
@@ -378,6 +380,8 @@ describe('Proveedores con la API', () => {
     await harness.navigateByUrl('/admin/paquetes'); expect(TestBed.inject(Router).url).toBe('/admin/proveedores');
     expect(editor.form.controls.serviciosIds.value).toEqual([2, 1]); confirmar.mockResolvedValue(true);
     await harness.navigateByUrl('/admin/paquetes'); expect(TestBed.inject(Router).url).toBe('/admin/paquetes');
+    http.match('/api/admin/destinos').forEach(r => r.flush([]));
+    http.match(r => r.url === '/api/paquetes').forEach(r => r.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }));
   });
 
   it('cancela las consultas del modal al cerrar antes de recibir datos', async () => {
