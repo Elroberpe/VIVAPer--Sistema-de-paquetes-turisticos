@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, map, of, startWith, switchMap } from 'rxjs';
@@ -22,6 +22,32 @@ export class Inicio {
   private readonly recargaDestinos = new BehaviorSubject<void>(undefined);
   private readonly recargaPaquetes = new BehaviorSubject<void>(undefined);
 
+  readonly diapositivas = [
+    {
+      imagen: '/images/cusco.jpg',
+      descripcionImagen: 'Machu Picchu rodeado por las montañas de los Andes',
+      titulo: 'Descubre destinos increíbles',
+      descripcion: 'Explora el Perú con nuestros paquetes turísticos y encuentra tu próxima aventura.',
+      lugar: 'Machu Picchu', ubicacion: 'Cusco, Perú'
+    },
+    {
+      imagen: '/images/ica.jpg',
+      descripcionImagen: 'El oasis de Huacachina entre las dunas de Ica',
+      titulo: 'Encuentra tu próxima escapada',
+      descripcion: 'Dunas, paisajes y nuevos caminos. Inspírate y elige cómo quieres descubrir el Perú.',
+      lugar: 'Huacachina', ubicacion: 'Ica, Perú'
+    },
+    {
+      imagen: '/images/arequipa.jpg',
+      descripcionImagen: 'La ciudad de Arequipa con el volcán Misti al fondo',
+      titulo: 'Vive nuevas historias en el Perú',
+      descripcion: 'Descubre ciudades, cultura y paisajes que se convierten en recuerdos para compartir.',
+      lugar: 'Arequipa', ubicacion: 'Arequipa, Perú'
+    }
+  ];
+  readonly indiceDiapositiva = signal(0);
+  readonly diapositiva = computed(() => this.diapositivas[this.indiceDiapositiva()]);
+
   readonly estadoDestinos = toSignal(this.recargaDestinos.pipe(switchMap(() => this.destinosRepo.listarPublicos().pipe(
     map(destinos => ({ cargando: false, error: '', destinos })),
     catchError(error => of({ cargando: false, error: mensajeDestinosPublicos(error), destinos: [] as Destino[] })),
@@ -37,4 +63,8 @@ export class Inicio {
 
   reintentarDestinos() { this.recargaDestinos.next(); }
   reintentarPaquetes() { this.recargaPaquetes.next(); }
+
+  cambiarDiapositiva(direccion: number) {
+    this.indiceDiapositiva.update(indice => (indice + direccion + this.diapositivas.length) % this.diapositivas.length);
+  }
 }
