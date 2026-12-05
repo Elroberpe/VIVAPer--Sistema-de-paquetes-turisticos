@@ -4,13 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.visiontour.destino.entity.Destino;
 import com.visiontour.pago.dto.PagoHistorialResponse;
 import com.visiontour.pago.dto.PagoResumenResponse;
 import com.visiontour.pago.enums.EstadoPago;
 import com.visiontour.pago.enums.MetodoPago;
 import com.visiontour.pago.service.PagoService;
+import com.visiontour.paquete.entity.ItinerarioDia;
+import com.visiontour.paquete.entity.PaqueteServicio;
 import com.visiontour.paquete.entity.PaqueteTuristico;
 import com.visiontour.paquete.entity.SalidaProgramada;
+import com.visiontour.paquete.repository.ItinerarioRepository;
+import com.visiontour.paquete.repository.PaqueteServicioRepository;
+import com.visiontour.proveedor.entity.Proveedor;
+import com.visiontour.proveedor.entity.ProveedorServicio;
+import com.visiontour.servicio.entity.Servicio;
 import com.visiontour.reserva.dto.IndicadoresReserva;
 import com.visiontour.reserva.dto.ReservaDetalleResponse;
 import com.visiontour.reserva.dto.ReservasPaginaResponse;
@@ -54,6 +62,10 @@ class ReservaConsultaServiceTests {
     private ReservaRepository reservaRepository;
     @Mock
     private ReservaDecisionRepository reservaDecisionRepository;
+    @Mock
+    private PaqueteServicioRepository paqueteServicioRepository;
+    @Mock
+    private ItinerarioRepository itinerarioRepository;
 
     private Clock clock;
     private ReservaConsultaService service;
@@ -64,13 +76,22 @@ class ReservaConsultaServiceTests {
                 LocalDateTime.of(2026, 12, 27, 10, 0, 0).atZone(ZONA_LIMA).toInstant(),
                 ZONA_LIMA);
         service = new ReservaConsultaService(
-                reservaService, pagoService, reservaRepository, reservaDecisionRepository, clock);
+                reservaService, pagoService, reservaRepository, reservaDecisionRepository,
+                paqueteServicioRepository, itinerarioRepository, clock);
     }
 
     private Reserva crearReserva(Long id, Long clienteId, LocalDate fechaSalida, EstadoReserva estado) {
+        Destino destino = new Destino();
+        destino.setIdDestino(5L);
+        destino.setNombre("Cusco");
+        destino.setUbicacion("Cusco, Perú");
+
         PaqueteTuristico paquete = new PaqueteTuristico();
         paquete.setId(1L);
         paquete.setNombre("Machu Picchu Clásico");
+        paquete.setSubtitulo("Descubre la ciudadela inca");
+        paquete.setDuracionDias(3);
+        paquete.setDestino(destino);
 
         SalidaProgramada salida = new SalidaProgramada();
         salida.setId(10L);
@@ -101,12 +122,50 @@ class ReservaConsultaServiceTests {
                 100L, MetodoPago.YAPE, EstadoPago.RECHAZADO,
                 LocalDateTime.of(2026, 12, 25, 9, 0, 0), 1, "Captura borrosa");
 
+        Servicio transporte = Servicio.builder().idServicio(1L).nombre("Transporte").estado(true).build();
+        Proveedor provA = new Proveedor();
+        provA.setIdProveedor(7L);
+        provA.setNombre("Turismo Express");
+        Proveedor provB = new Proveedor();
+        provB.setIdProveedor(8L);
+        provB.setNombre("Andes Bus");
+
+        ProveedorServicio provServ1 = new ProveedorServicio();
+        provServ1.setProveedor(provA);
+        provServ1.setServicio(transporte);
+        PaqueteServicio ps1 = new PaqueteServicio();
+        ps1.setProveedorServicio(provServ1);
+
+        ProveedorServicio provServ2 = new ProveedorServicio();
+        provServ2.setProveedor(provB);
+        provServ2.setServicio(transporte);
+        PaqueteServicio ps2 = new PaqueteServicio();
+        ps2.setProveedorServicio(provServ2);
+
+        ItinerarioDia dia1 = new ItinerarioDia();
+        dia1.setNumeroDia(1);
+        dia1.setDescripcion("Llegada y traslado al hotel");
+
         when(reservaRepository.findById(51L)).thenReturn(Optional.of(reserva));
         when(pagoService.obtenerResumen(51L)).thenReturn(pago);
+        when(paqueteServicioRepository.findByPaqueteIdConDetalle(1L)).thenReturn(List.of(ps1, ps2));
+        when(itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(1L)).thenReturn(List.of(dia1));
 
         ReservaDetalleResponse detalle = service.obtenerDetalle(51L, 7L, false);
 
         assertThat(detalle.detalleAdministrativo()).isNull();
+        assertThat(detalle.paqueteSubtitulo()).isEqualTo("Descubre la ciudadela inca");
+        assertThat(detalle.paqueteImagen()).isEqualTo("/api/paquetes/1/imagen");
+        assertThat(detalle.destinoNombre()).isEqualTo("Cusco");
+        assertThat(detalle.destinoUbicacion()).isEqualTo("Cusco, Perú");
+        assertThat(detalle.duracionDias()).isEqualTo(3);
+        assertThat(detalle.duracionNoches()).isEqualTo(2);
+        assertThat(detalle.fechaRetorno()).isEqualTo(LocalDate.of(2026, 12, 30));
+        assertThat(detalle.fechaEnvioComprobante()).isEqualTo(LocalDateTime.of(2026, 12, 25, 9, 0, 0));
+        assertThat(detalle.servicios()).hasSize(1);
+        assertThat(detalle.servicios().get(0).nombre()).isEqualTo("Transporte");
+        assertThat(detalle.itinerario()).hasSize(1);
+        assertThat(detalle.itinerario().get(0).numeroDia()).isEqualTo(1);
         // El plazo efectivo expuesto es 28/12 00:00 (menor que 28/12 10:00)
         assertThat(detalle.fechaVencimientoCorreccion()).isEqualTo(LocalDateTime.of(2026, 12, 28, 0, 0, 0));
         assertThat(detalle.permiteReenvio()).isTrue();
@@ -144,6 +203,7 @@ class ReservaConsultaServiceTests {
         assertThat(detalle.resultadoCierre()).isEqualTo(ResultadoCierre.SIN_ABONO);
         assertThat(detalle.motivoObservacion()).isEqualTo("No se verificó ningún abono correspondiente a la reserva");
         assertThat(detalle.detalleAdministrativo()).isNotNull();
+        assertThat(detalle.detalleAdministrativo().clienteId()).isEqualTo(7L);
         assertThat(detalle.detalleAdministrativo().motivoRetencion()).isNull();
         assertThat(detalle.detalleAdministrativo().decisiones()).hasSize(2);
     }
@@ -182,5 +242,8 @@ class ReservaConsultaServiceTests {
         assertThat(pagina.totalElements()).isEqualTo(1L);
         assertThat(pagina.content()).hasSize(1);
         assertThat(pagina.content().get(0).requiereRevisionManual()).isTrue();
+        assertThat(pagina.content().get(0).paqueteImagen()).isEqualTo("/api/paquetes/1/imagen");
+        assertThat(pagina.content().get(0).destinoNombre()).isEqualTo("Cusco");
+        assertThat(pagina.content().get(0).destinoUbicacion()).isEqualTo("Cusco, Perú");
     }
 }

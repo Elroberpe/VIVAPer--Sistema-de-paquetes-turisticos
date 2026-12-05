@@ -35,4 +35,13 @@ export class ReservaDetalleContenido {
   readonly etiquetasCierre = ETIQUETAS_RESULTADO_CIERRE;
   readonly claseReserva = claseEstadoReserva;
   readonly clasePago = claseEstadoPago;
+
+  iconoEstadoPago(estado: string): string {
+    switch (estado) {
+      case 'APROBADO': return 'bi-check-circle';
+      case 'RECHAZADO': return 'bi-exclamation-circle';
+      case 'DEVUELTO': return 'bi-arrow-counterclockwise';
+      default: return 'bi-clock';
+    }
+  }
 }

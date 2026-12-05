@@ -1,6 +1,6 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import { mensajeErrorApi } from '../../../../core/http/api-error';
@@ -12,7 +12,6 @@ import {
   claseEstadoPago,
   claseEstadoReserva
 } from '../../../reservas/models/reserva-presentacion';
-import { ReservaDetalleModal } from '../../components/reserva-detalle-modal';
 
 const filasPorPagina = 10;
 const paginaVacia: ReservasPaginaResponse = { content: [], page: 0, size: filasPorPagina, totalElements: 0, totalPages: 0 };
@@ -21,7 +20,7 @@ const ESTADOS_VALIDOS: EstadoReserva[] = ['PENDIENTE', 'OBSERVADA', 'CONFIRMADA'
 
 @Component({
   selector: 'vp-reservas-admin',
-  imports: [CurrencyPipe, DatePipe, ReservaDetalleModal],
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './reservas.html',
   styleUrls: ['../gestion.css', './reservas.css']
 })
@@ -31,7 +30,6 @@ export class ReservasAdmin {
   private readonly router = inject(Router);
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
-  readonly detalleModal = viewChild.required(ReservaDetalleModal);
   readonly estadosFiltro = ESTADOS_VALIDOS;
   readonly etiquetasReserva = ETIQUETAS_ESTADO_RESERVA;
   readonly etiquetasPago = ETIQUETAS_ESTADO_PAGO;

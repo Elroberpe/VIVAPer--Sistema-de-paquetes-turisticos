@@ -18,12 +18,23 @@
 .detail-card { background: var(--color-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-lg); box-shadow: var(--shadow-card); min-width: 0; }
 .detail-card h2 { display: flex; align-items: center; gap: var(--space-sm); font-size: 17px; font-weight: 700; margin-bottom: var(--space-md); overflow-wrap: anywhere; }
 .detail-card h2 i, .package-meta i { color: var(--color-action-readable); }
-.package-overview { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: var(--space-lg); }
-.package-overview h2 { font-size: var(--type-body-lg-size); }
+.package-overview { display: flex; flex-direction: column; gap: var(--space-md); }
+.package-section-heading { margin: 0; }
+.package-overview-body { display: grid; grid-template-columns: minmax(150px, .95fr) minmax(0, 1.15fr) minmax(185px, .95fr); align-items: center; gap: var(--space-md); }
+.package-info { min-width: 0; }
+.package-title { font-size: var(--type-body-lg-size); font-weight: 700; color: var(--color-brand); margin: 0 0 4px; overflow-wrap: anywhere; }
 .package-subtitle { font-size: var(--type-body-sm-size); color: var(--color-text-muted); margin-bottom: var(--space-md); overflow-wrap: anywhere; }
-.package-image { width: 100%; height: 180px; }
+.package-image { width: 100%; height: 150px; border-radius: 12px; overflow: hidden; }
 .package-meta { display: grid; gap: var(--space-sm); color: var(--color-text-muted); font-size: var(--type-label-sm-size); }
 .package-meta > span { display: flex; align-items: baseline; gap: var(--space-sm); }
+.package-pricing-box { display: flex; flex-direction: column; justify-content: flex-start; align-self: center; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #f2f5fa; border: 0; }
+.pricing-block { display: flex; flex-direction: column; gap: 2px; }
+.pricing-label { font-size: 12px; color: var(--color-text-muted, #62748a); }
+.pricing-unit { font-size: 20px; font-weight: 700; color: var(--color-brand, #0a2540); line-height: 1.15; }
+.pricing-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 2px; font-size: 13px; color: var(--color-brand, #0a2540); }
+.pricing-total-block { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 8px; border-top: 1px solid #dde5f0; }
+.pricing-total-block .pricing-label { font-weight: 600; color: var(--color-brand, #0a2540); }
+.pricing-total { text-align: right; font-size: 20px; font-weight: 700; color: var(--color-brand, #0a2540); line-height: 1.15; }
 .summary-list { display: grid; margin: 0; }
 .summary-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); padding-block: var(--space-sm); border-bottom: 1px solid var(--color-border-subtle); }
 .summary-list > div:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -31,18 +42,24 @@
 .summary-list dd { margin: 0; text-align: right; font-size: var(--type-label-sm-size); color: var(--color-brand); }
 .payment-total strong { font-size: var(--type-body-lg-size); color: var(--color-action-readable); }
 .receipt-viewer { margin-top: var(--space-md); border-top: 1px solid var(--color-border-subtle); padding-top: var(--space-md); }
-.receipt-viewer summary { color: var(--color-brand); cursor: pointer; font-size: var(--type-label-sm-size); font-weight: 600; }
-.receipt-viewer .receipt-preview { margin-top: var(--space-md); }
+.receipt-viewer summary { color: var(--color-brand); cursor: pointer; font-size: var(--type-label-sm-size); font-weight: 700; list-style: none; }
+.receipt-viewer summary::-webkit-details-marker { display: none; }
+.payment-method-value { display: inline-flex; align-items: center; gap: 6px; }
+.method-badge { width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #ffffff; background: var(--color-brand, #0a2540); }
+.method-badge[data-metodo="YAPE"] { background: #742284; }
+.method-badge[data-metodo="PLIN"] { background: #00a9b7; }
+.receipt-stage { position: relative; margin-top: var(--space-sm); padding: 14px; border-radius: var(--radius-control); border: 1px solid var(--color-border-subtle); background: #f3f5f8; display: flex; justify-content: center; align-items: center; }
+.receipt-expand-btn { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 7px; background: rgba(10, 37, 64, 0.72); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; text-decoration: none; transition: background-color 0.15s ease; }
+.receipt-expand-btn:hover { background: var(--color-brand, #0a2540); color: #ffffff; }
 .field-error { color: var(--color-error); font-size: 12px; margin: .4rem 0 0; }
-.receipt-preview { display: block; width: 100%; max-height: 520px; object-fit: contain; border-radius: var(--radius-control); border: 1px solid var(--color-border-subtle); background: #f8fafc; }
+.receipt-preview { display: block; max-width: 100%; max-height: 520px; object-fit: contain; border-radius: 8px; background: #ffffff; box-shadow: 0 2px 10px rgba(10, 37, 64, 0.08); }
 :host(.admin-layout) .detail-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: var(--space-md); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: var(--color-card); }
 :host(.admin-layout) .detail-badges { flex: 1; padding: 0; background: transparent; }
 :host(.admin-layout) .reservation-reference { flex: 1 1 210px; }
-:host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.3fr); grid-template-areas: 'cliente cliente pago' 'paquete paquete pago' 'precios precios pago' 'fechas servicios pago' 'itinerario itinerario pago' 'historial historial pago'; gap: var(--space-md); }
+:host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: 'cliente cliente pago' 'paquete paquete pago' 'fechas servicios pago' 'itinerario itinerario pago' 'historial historial pago'; gap: var(--space-md); }
 :host(.admin-layout) .detail-column { display: contents; }
 :host(.admin-layout) .customer-slot { grid-area: cliente; }
 :host(.admin-layout) .package-overview { grid-area: paquete; }
-:host(.admin-layout) .payment-summary { grid-area: precios; }
 :host(.admin-layout) .travel-dates { grid-area: fechas; }
 :host(.admin-layout) .services-section { grid-area: servicios; }
 :host(.admin-layout) .itinerary-section { grid-area: itinerario; }
@@ -50,6 +67,6 @@
 :host(.admin-layout) .payment-receipt { grid-area: pago; }
 :host(.admin-layout) .detail-card { padding: var(--space-md); }
 :host(.admin-layout) .receipt-preview { max-height: 320px; }
-@container (width < 760px) { .detail-header, .detail-grid { grid-template-columns: minmax(0, 1fr); } }
-@container (width < 760px) { :host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cliente' 'paquete' 'precios' 'fechas' 'servicios' 'itinerario' 'pago' 'historial'; } }
-@container (width < 576px) { .detail-card { padding: var(--space-md); } .package-overview { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .package-image { height: auto; aspect-ratio: 2 / 1; } }
+@container (width < 760px) { .detail-header, .detail-grid, .package-overview-body { grid-template-columns: minmax(0, 1fr); } }
+@container (width < 760px) { :host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cliente' 'paquete' 'fechas' 'servicios' 'itinerario' 'pago' 'historial'; } }
+@container (width < 576px) { .detail-card { padding: var(--space-md); } .package-overview-body { gap: var(--space-md); } .package-image { height: auto; aspect-ratio: 2 / 1; } }

@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,9 +56,11 @@ class ReservaRetencionServiceTests {
         reserva.setId(51L);
         LocalDateTime ahora = LocalDateTime.of(2026, 12, 26, 11, 30, 0);
         ReservaDetalleResponse esperado = new ReservaDetalleResponse(
-                51L, "Machu Picchu", LocalDate.of(2026, 12, 28), 2, new BigDecimal("800.00"),
+                51L, "Machu Picchu", "Maravilla del mundo", "/api/paquetes/1/imagen", "Cusco", "Cusco, Perú",
+                3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, LocalDateTime.of(2026, 12, 25, 9, 0),
-                true, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, null, false, null, false, null, null);
+                true, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, LocalDateTime.of(2026, 12, 25, 9, 0),
+                null, false, null, false, null, List.of(), List.of(), null);
 
         when(reservaService.bloquearParaOperacion(51L)).thenReturn(reserva);
         when(reservaConsultaService.construirDetalle(reserva, 3L, true, ahora)).thenReturn(esperado);

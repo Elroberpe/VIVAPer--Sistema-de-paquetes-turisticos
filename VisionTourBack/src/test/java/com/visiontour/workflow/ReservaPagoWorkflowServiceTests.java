@@ -35,6 +35,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -73,9 +74,11 @@ class ReservaPagoWorkflowServiceTests {
         Reserva reserva = new Reserva();
         reserva.setId(51L);
         ReservaDetalleResponse detalleEsperado = new ReservaDetalleResponse(
-                51L, "Machu Picchu", LocalDate.of(2026, 12, 28), 2, new BigDecimal("800.00"),
+                51L, "Machu Picchu", "Maravilla del mundo", "/api/paquetes/1/imagen", "Cusco", "Cusco, Perú",
+                3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, ahora, false, 10L,
-                new BigDecimal("400.00"), MetodoPago.YAPE, 1, null, false, null, false, null, null);
+                new BigDecimal("400.00"), MetodoPago.YAPE, 1, ahora, null, false, null, false, null,
+                List.of(), List.of(), null);
 
         when(reservaService.crearPendiente(7L, 10L, 2, new BigDecimal("400.00"), ahora)).thenReturn(reserva);
         when(reservaConsultaService.construirDetalle(reserva, 7L, false, ahora)).thenReturn(detalleEsperado);

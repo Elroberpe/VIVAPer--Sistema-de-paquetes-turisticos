@@ -39,6 +39,28 @@ public final class SecurityUtils {
         }
     }
 
+    // Devuelve el ID numérico del usuario si está autenticado, o null en accesos públicos/anónimos.
+    public static Long obtenerActorIdOpcional(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return null;
+        }
+        if (authentication.getPrincipal() instanceof Jwt jwt) {
+            if (jwt.getSubject() == null) {
+                return null;
+            }
+            try {
+                return Long.valueOf(jwt.getSubject());
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        try {
+            return Long.valueOf(authentication.getName());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
     // Indica si el usuario autenticado posee el rol administrador.
     public static boolean esAdmin(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {

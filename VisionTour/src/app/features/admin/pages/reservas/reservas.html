@@ -74,7 +74,7 @@
                 </td>
                 <td>
                   <div class="row-actions">
-                    <button class="detail-action" type="button" [attr.aria-label]="'Revisar reserva #' + r.id" (click)="detalleModal.abrir(r.id)"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                    <a class="detail-action" [routerLink]="['/admin/reservas', r.id]" [attr.aria-label]="'Revisar reserva #' + r.id"><i class="bi bi-eye" aria-hidden="true"></i></a>
                   </div>
                 </td>
               </tr>
@@ -96,5 +96,3 @@
     }
   </div>
 </section>
-
-<vp-reserva-detalle-modal #detalleModal (actualizado)="recargar()" />

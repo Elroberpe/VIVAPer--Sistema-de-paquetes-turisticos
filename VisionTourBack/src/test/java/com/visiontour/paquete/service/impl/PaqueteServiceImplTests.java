@@ -33,6 +33,7 @@ import com.visiontour.proveedor.entity.Proveedor;
 import com.visiontour.proveedor.entity.ProveedorServicio;
 import com.visiontour.proveedor.repository.ProveedorServicioRepository;
 import com.visiontour.reserva.dto.DisponibilidadSalidaResponse;
+import com.visiontour.reserva.repository.ReservaRepository;
 import com.visiontour.reserva.service.DisponibilidadSalidaService;
 import com.visiontour.servicio.entity.Servicio;
 import java.math.BigDecimal;
@@ -83,6 +84,7 @@ class PaqueteServiceImplTests {
     @Mock ProveedorServicioRepository proveedorServicioRepository;
     @Mock PaqueteImagenStorageService imagenStorageService;
     @Mock DisponibilidadSalidaService disponibilidadSalidaService;
+    @Mock ReservaRepository reservaRepository;
 
     PaqueteServiceImpl service;
 
@@ -97,6 +99,7 @@ class PaqueteServiceImplTests {
                 proveedorServicioRepository,
                 imagenStorageService,
                 disponibilidadSalidaService,
+                reservaRepository,
                 RELOJ_FIJO
         );
     }
@@ -416,6 +419,14 @@ class PaqueteServiceImplTests {
         assertThat(service.obtenerImagen(10L, false)).isEqualTo(imgResp);
         assertThat(service.obtenerImagen(11L, true)).isEqualTo(imgResp);
         assertThatThrownBy(() -> service.obtenerImagen(11L, false))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        // Cliente con reserva previa en paquete INACTIVO puede ver la imagen; otro cliente sin reserva recibe 404.
+        when(reservaRepository.existsByClienteIdAndSalidaPaqueteId(7L, 11L)).thenReturn(true);
+        when(reservaRepository.existsByClienteIdAndSalidaPaqueteId(8L, 11L)).thenReturn(false);
+
+        assertThat(service.obtenerImagen(11L, 7L, false)).isEqualTo(imgResp);
+        assertThatThrownBy(() -> service.obtenerImagen(11L, 8L, false))
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 

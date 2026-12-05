@@ -35,5 +35,7 @@ public interface PaqueteService {
 
     PaqueteImagenResponse obtenerImagen(Long paqueteId, boolean esAdmin);
 
+    PaqueteImagenResponse obtenerImagen(Long paqueteId, Long actorId, boolean esAdmin);
+
     List<ProveedorServicioDisponibleResponse> listarProveedoresServiciosActivos();
 }

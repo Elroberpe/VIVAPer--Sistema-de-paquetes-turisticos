@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
 public record ReservaResumenResponse(
         Long id,
         String paqueteNombre,
+        String paqueteImagen,
+        String destinoNombre,
+        String destinoUbicacion,
         LocalDate fechaSalida,
         int cantidadPersonas,
         BigDecimal precioTotal,

@@ -25,11 +25,12 @@
 .detail-tabs i { font-size: 18px; }
 .detail-tab-panel[hidden] { display: none; }
 .booking-panel { min-width: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); }
-.booking-title { margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border-control); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-subtle); color: var(--color-brand); font-size: var(--type-title-size); line-height: var(--type-title-leading); font-weight: 800; }
+.booking-title { margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border-control); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-subtle); color: var(--color-brand); font-size: var(--type-title-size); line-height: var(--type-title-leading); font-weight: 700; }
 .booking-body { padding: var(--space-lg); }
-.detail-price { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
-.detail-price > span { color: var(--color-brand); font-size: var(--type-label-sm-size); font-weight: 600; }
-.detail-price strong { color: var(--color-positive-text); font-size: var(--type-headline-lg-size); line-height: var(--type-headline-lg-leading); font-weight: 800; letter-spacing: var(--type-headline-lg-tracking); font-variant-numeric: tabular-nums; }
+.detail-price { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--space-lg); }
+.detail-price-prefix { color: var(--color-brand); font-size: 13px; font-weight: 400; line-height: 1.3; }
+.detail-price strong { color: var(--color-brand); font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.detail-price-suffix { color: var(--color-text-muted); font-size: 13px; font-weight: 400; line-height: 1.3; }
 .booking-field { margin-bottom: var(--space-md); }
 .booking-field .form-label { color: var(--color-brand); font-size: var(--type-body-sm-size); }
 .booking-field .form-select, .booking-field .form-control { min-height: var(--control-height); font-size: var(--type-body-sm-size); }

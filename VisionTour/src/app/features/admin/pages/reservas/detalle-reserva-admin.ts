@@ -1,33 +1,40 @@
-import { Component, DestroyRef, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, firstValueFrom } from 'rxjs';
-import { AuthSessionService } from '../../../core/auth/auth-session.service';
-import { mensajeErrorApi } from '../../../core/http/api-error';
-import { ReservasRepository } from '../../reservas/data-access/reservas.repository';
-import { PagosRepository } from '../../reservas/data-access/pagos.repository';
-import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../reservas/models/reserva';
-import { ReservaDetalleContenido } from '../../reservas/components/reserva-detalle-contenido';
-import { UsuariosRepository } from '../data-access/usuarios.repository';
-import { UsuarioDetalle } from '../models/usuario';
+import { AuthSessionService } from '../../../../core/auth/auth-session.service';
+import { mensajeErrorApi } from '../../../../core/http/api-error';
+import { ReservasRepository } from '../../../reservas/data-access/reservas.repository';
+import { PagosRepository } from '../../../reservas/data-access/pagos.repository';
+import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../../reservas/models/reserva';
+import { ReservaDetalleContenido } from '../../../reservas/components/reserva-detalle-contenido';
+import { UsuariosRepository } from '../../data-access/usuarios.repository';
+import { UsuarioDetalle } from '../../models/usuario';
 import {
   ETIQUETAS_ACCION_RESERVA,
   ETIQUETAS_ESTADO_COMPROBANTE,
   ETIQUETAS_METODO_PAGO,
   OPCIONES_CUENTA_RECEPTORA,
   claseEstadoPago
-} from '../../reservas/models/reserva-presentacion';
+} from '../../../reservas/models/reserva-presentacion';
 
 type PestanaAccion = 'aprobar' | 'observar' | 'retener' | 'resolver';
 
+/**
+ * Página administrativa de detalle de reserva y gestión de pagos (/admin/reservas/:id).
+ * Reemplaza al antiguo modal para ofrecer navegación directa por URL y mayor espacio de lectura.
+ */
 @Component({
-  selector: 'vp-reserva-detalle-modal',
-  imports: [DatePipe, ReactiveFormsModule, ReservaDetalleContenido],
-  templateUrl: './reserva-detalle-modal.html',
-  styleUrls: ['../pages/gestion.css', '../pages/reservas/reservas.css']
+  selector: 'vp-detalle-reserva-admin',
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido],
+  templateUrl: './detalle-reserva-admin.html',
+  styleUrls: ['../gestion.css', './reservas.css']
 })
-export class ReservaDetalleModal {
+export class DetalleReservaAdmin {
+  private readonly route = inject(ActivatedRoute);
   private readonly reservasRepo = inject(ReservasRepository);
   private readonly pagosRepo = inject(PagosRepository);
   private readonly usuariosRepo = inject(UsuariosRepository);
@@ -41,9 +48,6 @@ export class ReservaDetalleModal {
   private clienteSolicitadoId?: number;
   private idActual?: number;
 
-  readonly actualizado = output<void>();
-  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
-
   readonly etiquetasComprobante = ETIQUETAS_ESTADO_COMPROBANTE;
   readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
   readonly etiquetasAccion = ETIQUETAS_ACCION_RESERVA;
@@ -51,8 +55,10 @@ export class ReservaDetalleModal {
   readonly clasePago = claseEstadoPago;
 
   readonly detalle = signal<ReservaDetalleResponse | null>(null);
-  readonly cargando = signal(false);
+  readonly cargando = signal(true);
   readonly error = signal('');
+  readonly noEncontrada = signal(false);
+
   readonly cliente = signal<UsuarioDetalle | null>(null);
   readonly cargandoCliente = signal(false);
   readonly errorCliente = signal('');
@@ -110,22 +116,29 @@ export class ReservaDetalleModal {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.limpiarComprobante());
-  }
+    // Libera el ObjectURL temporal del comprobante al salir de la página para evitar fugas de memoria.
+    this.destroyRef.onDestroy(() => {
+      this.consulta?.unsubscribe();
+      this.consultaImagen?.unsubscribe();
+      this.limpiarComprobante();
+      this.limpiarCliente();
+    });
 
-  abrir(id: number) {
-    if (!Number.isInteger(id) || id <= 0 || !this.auth.esAdministrador()) return;
-    this.idActual = id;
-    this.limpiarCliente();
-    this.historialAbierto.set(false);
-    this.detalle.set(null);
-    this.error.set('');
-    this.mensajeAccion.set('');
-    this.errorAccion.set('');
-    this.accionActiva.set(null);
-    this.limpiarComprobante();
-    if (!this.dialog().nativeElement.open) this.dialog().nativeElement.showModal();
-    this.cargar();
+    // Reacciona al parámetro :id de la ruta /admin/reservas/:id.
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const rawId = params.get('id') ?? '';
+      const id = Number(rawId);
+      if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id <= 0 || !this.auth.esAdministrador()) {
+        this.idActual = undefined;
+        this.limpiarEstadoParaCarga();
+        this.cargando.set(false);
+        this.noEncontrada.set(true);
+        return;
+      }
+      this.idActual = id;
+      this.limpiarEstadoParaCarga();
+      this.cargar();
+    });
   }
 
   cargar() {
@@ -134,6 +147,7 @@ export class ReservaDetalleModal {
     this.consultaImagen?.unsubscribe();
     this.cargando.set(true);
     this.error.set('');
+    this.noEncontrada.set(false);
 
     this.consulta = this.reservasRepo.obtenerDetalle(this.idActual).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: d => {
@@ -144,7 +158,11 @@ export class ReservaDetalleModal {
         this.cargarComprobante(d.id, d.numeroVersion);
       },
       error: err => {
-        this.error.set(mensajeErrorApi(err, 'No pudimos cargar el detalle de la reserva.'));
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.noEncontrada.set(true);
+        } else {
+          this.error.set(mensajeErrorApi(err, 'No pudimos cargar el detalle de la reserva.'));
+        }
         this.cargando.set(false);
       }
     });
@@ -218,7 +236,6 @@ export class ReservaDetalleModal {
         }
       }));
       this.mensajeAccion.set('Pago aprobado y reserva confirmada correctamente.');
-      this.actualizado.emit();
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo aprobar el pago.'));
@@ -242,7 +259,6 @@ export class ReservaDetalleModal {
         numeroVersion: d.numeroVersion
       }));
       this.mensajeAccion.set('Comprobante observado correctamente.');
-      this.actualizado.emit();
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo observar el comprobante.'));
@@ -264,7 +280,6 @@ export class ReservaDetalleModal {
       this.detalle.set(actualizado);
       this.inicializarFormularios(actualizado);
       this.mensajeAccion.set('Reserva retenida para revisión manual.');
-      this.actualizado.emit();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo retener la reserva.'));
     } finally {
@@ -315,7 +330,6 @@ export class ReservaDetalleModal {
           ? 'Caso resuelto: reserva confirmada y pago aprobado.'
           : 'Caso resuelto: reserva cancelada sin abono.'
       );
-      this.actualizado.emit();
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No pudimos resolver la reserva.'));
@@ -324,15 +338,16 @@ export class ReservaDetalleModal {
     }
   }
 
-  cerrar(event?: Event) {
-    event?.preventDefault();
-    if (this.procesando()) return;
-    this.consulta?.unsubscribe();
-    this.consultaImagen?.unsubscribe();
-    this.limpiarComprobante();
+  private limpiarEstadoParaCarga() {
     this.limpiarCliente();
+    this.limpiarComprobante();
+    this.historialAbierto.set(false);
     this.detalle.set(null);
-    this.dialog().nativeElement.close();
+    this.error.set('');
+    this.noEncontrada.set(false);
+    this.mensajeAccion.set('');
+    this.errorAccion.set('');
+    this.accionActiva.set(null);
   }
 
   private inicializarFormularios(d: ReservaDetalleResponse) {

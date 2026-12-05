@@ -77,10 +77,10 @@
   --color-glass: rgba(255, 255, 255, 0.85);
 
   /* Tipografía: tamaños y alturas de línea explícitos de la referencia. */
-  --font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --type-display-size: 56px;
   --type-display-leading: 64px;
-  --type-display-weight: 800;
+  --type-display-weight: 700;
   --type-display-tracking: -0.03em;
   --type-headline-xl-size: 40px;
   --type-headline-xl-leading: 48px;

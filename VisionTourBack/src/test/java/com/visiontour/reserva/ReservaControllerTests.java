@@ -59,9 +59,11 @@ class ReservaControllerTests {
 
     private ReservaDetalleResponse detalleDummy(Long id) {
         return new ReservaDetalleResponse(
-                id, "Machu Picchu", LocalDate.of(2026, 12, 28), 2, new BigDecimal("800.00"),
+                id, "Machu Picchu", "Maravilla del mundo", "/api/paquetes/1/imagen", "Cusco", "Cusco, Perú",
+                3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, LocalDateTime.of(2026, 12, 25, 9, 0),
-                false, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, null, false, null, false, null, null);
+                false, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, LocalDateTime.of(2026, 12, 25, 9, 0),
+                null, false, null, false, null, List.of(), List.of(), null);
     }
 
     @Test

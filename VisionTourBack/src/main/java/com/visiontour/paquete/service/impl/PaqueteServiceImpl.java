@@ -37,6 +37,7 @@ import com.visiontour.paquete.service.PaqueteService;
 import com.visiontour.proveedor.entity.ProveedorServicio;
 import com.visiontour.proveedor.repository.ProveedorServicioRepository;
 import com.visiontour.reserva.dto.DisponibilidadSalidaResponse;
+import com.visiontour.reserva.repository.ReservaRepository;
 import com.visiontour.reserva.service.DisponibilidadSalidaService;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
@@ -86,6 +87,7 @@ public class PaqueteServiceImpl implements PaqueteService {
     private final ProveedorServicioRepository proveedorServicioRepository;
     private final PaqueteImagenStorageService paqueteImagenStorageService;
     private final DisponibilidadSalidaService disponibilidadSalidaService;
+    private final ReservaRepository reservaRepository;
     private final Clock clock;
 
     @Override
@@ -375,12 +377,22 @@ public class PaqueteServiceImpl implements PaqueteService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaqueteImagenResponse obtenerImagen(Long paqueteId, boolean esAdmin) {
+        return obtenerImagen(paqueteId, null, esAdmin);
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PaqueteImagenResponse obtenerImagen(Long paqueteId, Long actorId, boolean esAdmin) {
         validarIdPositivo(paqueteId, "El identificador del paquete");
         PaqueteTuristico paquete = paqueteRepository.findById(paqueteId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El paquete turístico no existe."));
 
-        // Los paquetes no publicados devuelven 404 para visitantes o clientes sin rol ADMIN.
-        if (!esAdmin && paquete.getEstado() != EstadoPaquete.PUBLICADO) {
+        // Permite ver la imagen si el paquete está publicado, si el usuario es ADMIN,
+        // o si es un cliente autenticado con alguna reserva previa sobre este paquete.
+        boolean autorizado = esAdmin
+                || paquete.getEstado() == EstadoPaquete.PUBLICADO
+                || (actorId != null && reservaRepository.existsByClienteIdAndSalidaPaqueteId(actorId, paqueteId));
+        if (!autorizado) {
             throw new RecursoNoEncontradoException("El paquete turístico no está disponible.");
         }
 

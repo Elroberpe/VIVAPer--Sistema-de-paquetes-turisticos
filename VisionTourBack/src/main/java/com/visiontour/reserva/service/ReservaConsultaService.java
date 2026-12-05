@@ -7,6 +7,11 @@ import com.visiontour.pago.dto.PagoHistorialResponse;
 import com.visiontour.pago.dto.PagoResumenResponse;
 import com.visiontour.pago.enums.EstadoPago;
 import com.visiontour.pago.service.PagoService;
+import com.visiontour.paquete.dto.ItinerarioDiaResponse;
+import com.visiontour.paquete.dto.ServicioIncluidoResponse;
+import com.visiontour.paquete.entity.PaqueteServicio;
+import com.visiontour.paquete.repository.ItinerarioRepository;
+import com.visiontour.paquete.repository.PaqueteServicioRepository;
 import com.visiontour.reserva.dto.DetalleAdministrativoResponse;
 import com.visiontour.reserva.dto.IndicadoresReserva;
 import com.visiontour.reserva.dto.ReservaDecisionResponse;
@@ -21,8 +26,11 @@ import com.visiontour.reserva.enums.ResultadoCierre;
 import com.visiontour.reserva.repository.ReservaDecisionRepository;
 import com.visiontour.reserva.repository.ReservaRepository;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,6 +53,8 @@ public class ReservaConsultaService {
     private final PagoService pagoService;
     private final ReservaRepository reservaRepository;
     private final ReservaDecisionRepository reservaDecisionRepository;
+    private final PaqueteServicioRepository paqueteServicioRepository;
+    private final ItinerarioRepository itinerarioRepository;
     private final Clock clock;
 
     public ReservaConsultaService(
@@ -52,11 +62,15 @@ public class ReservaConsultaService {
             PagoService pagoService,
             ReservaRepository reservaRepository,
             ReservaDecisionRepository reservaDecisionRepository,
+            PaqueteServicioRepository paqueteServicioRepository,
+            ItinerarioRepository itinerarioRepository,
             Clock clock) {
         this.reservaService = reservaService;
         this.pagoService = pagoService;
         this.reservaRepository = reservaRepository;
         this.reservaDecisionRepository = reservaDecisionRepository;
+        this.paqueteServicioRepository = paqueteServicioRepository;
+        this.itinerarioRepository = itinerarioRepository;
         this.clock = clock;
     }
 
@@ -116,10 +130,31 @@ public class ReservaConsultaService {
                 ? construirDetalleAdministrativo(r, indicadores.requiereRevisionManual())
                 : null;
 
+        var paquete = r.getSalida().getPaquete();
+        var destino = paquete.getDestino();
+        String paqueteImagen = construirUrlImagenPaquete(paquete.getId());
+        String destinoNombre = destino == null ? null : destino.getNombre();
+        String destinoUbicacion = destino == null ? null : destino.getUbicacion();
+        int duracionDias = paquete.getDuracionDias();
+        int duracionNoches = Math.max(0, duracionDias - 1);
+        LocalDate fechaSalida = r.getSalida().getFechaSalida();
+        LocalDate fechaRetorno = fechaSalida.plusDays(Math.max(0L, duracionDias - 1L));
+
+        // Reutiliza los repositorios de Paquetes para devolver servicios deduplicados (sin proveedores) e itinerario.
+        List<ServicioIncluidoResponse> servicios = obtenerServiciosIncluidos(paquete.getId());
+        List<ItinerarioDiaResponse> itinerario = obtenerItinerario(paquete.getId());
+
         return new ReservaDetalleResponse(
                 r.getId(),
-                r.getSalida().getPaquete().getNombre(),
-                r.getSalida().getFechaSalida(),
+                paquete.getNombre(),
+                paquete.getSubtitulo(),
+                paqueteImagen,
+                destinoNombre,
+                destinoUbicacion,
+                duracionDias,
+                duracionNoches,
+                fechaSalida,
+                fechaRetorno,
                 r.getCantidadPersonas(),
                 r.getPrecioTotal(),
                 r.getEstado(),
@@ -130,11 +165,14 @@ public class ReservaConsultaService {
                 r.getPrecioUnitario(),
                 pago.metodoPago(),
                 pago.numeroVersion(),
+                pago.fechaEnvio(),
                 indicadores.fechaVencimientoCorreccion(),
                 indicadores.reenvioUtilizado(),
                 motivoObservacion,
                 indicadores.permiteReenvio(),
                 resultadoCierre,
+                servicios,
+                itinerario,
                 detalleAdmin
         );
     }
@@ -207,9 +245,14 @@ public class ReservaConsultaService {
                                 "Inconsistencia interna: la reserva " + r.getId() + " no tiene pago asociado.");
                     }
                     IndicadoresReserva indicadores = calcularIndicadores(r, pago, actorId, esAdmin, ahora);
+                    var paquete = r.getSalida().getPaquete();
+                    var destino = paquete.getDestino();
                     return new ReservaResumenResponse(
                             r.getId(),
-                            r.getSalida().getPaquete().getNombre(),
+                            paquete.getNombre(),
+                            construirUrlImagenPaquete(paquete.getId()),
+                            destino == null ? null : destino.getNombre(),
+                            destino == null ? null : destino.getUbicacion(),
                             r.getSalida().getFechaSalida(),
                             r.getCantidadPersonas(),
                             r.getPrecioTotal(),
@@ -249,7 +292,8 @@ public class ReservaConsultaService {
                             : "Corrección interrumpida por llegada de la fecha de salida");
         }
 
-        return new DetalleAdministrativoResponse(motivoRetencion, decisiones, historialPago);
+        Long clienteId = r.getCliente() == null ? null : r.getCliente().getId();
+        return new DetalleAdministrativoResponse(clienteId, motivoRetencion, decisiones, historialPago);
     }
 
     private ResultadoCierre resolverResultadoCierre(EstadoReserva estado) {
@@ -258,6 +302,37 @@ public class ReservaConsultaService {
             case VENCIDA -> ResultadoCierre.CORRECCION_VENCIDA;
             default -> null;
         };
+    }
+
+    private List<ServicioIncluidoResponse> obtenerServiciosIncluidos(Long paqueteId) {
+        if (paqueteId == null) {
+            return List.of();
+        }
+        Map<Long, ServicioIncluidoResponse> serviciosUnicos = new LinkedHashMap<>();
+        for (PaqueteServicio ps : paqueteServicioRepository.findByPaqueteIdConDetalle(paqueteId)) {
+            var servicio = ps.getProveedorServicio().getServicio();
+            serviciosUnicos.putIfAbsent(
+                    servicio.getIdServicio(),
+                    new ServicioIncluidoResponse(servicio.getIdServicio(), servicio.getNombre())
+            );
+        }
+        return serviciosUnicos.values().stream()
+                .sorted(Comparator.comparing(ServicioIncluidoResponse::id))
+                .toList();
+    }
+
+    private List<ItinerarioDiaResponse> obtenerItinerario(Long paqueteId) {
+        if (paqueteId == null) {
+            return List.of();
+        }
+        return itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(paqueteId)
+                .stream()
+                .map(dia -> new ItinerarioDiaResponse(dia.getNumeroDia(), dia.getDescripcion()))
+                .toList();
+    }
+
+    private String construirUrlImagenPaquete(Long paqueteId) {
+        return paqueteId == null ? null : "/api/paquetes/" + paqueteId + "/imagen";
     }
 
     private void validarPaginacion(int page, int size) {

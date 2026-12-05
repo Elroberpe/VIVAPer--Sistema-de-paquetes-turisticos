@@ -57,8 +57,9 @@
         <h2 id="reserva-titulo" class="booking-title">Reserva este paquete</h2>
         <div class="booking-body">
           <div class="detail-price">
-            <span>Precio por persona</span>
+            <span class="detail-price-prefix">Desde</span>
             <strong>{{ paquete.precio | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <span class="detail-price-suffix">por persona</span>
           </div>
 
           <div class="booking-field">

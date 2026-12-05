@@ -93,14 +93,15 @@ public class PaqueteController {
                 .body(salida);
     }
 
-    // Ruta de lectura pública para paquetes publicados y administrativa para cualquier estado; el servicio valida visibilidad.
+    // Ruta de lectura pública para paquetes publicados, administrativa para cualquier estado y autorizada para clientes con reserva previa.
     @GetMapping("/{id}/imagen")
     @PreAuthorize("permitAll()")
     public ResponseEntity<Resource> obtenerImagen(
             @PathVariable @Positive Long id,
             Authentication authentication) {
         boolean esAdmin = SecurityUtils.esAdmin(authentication);
-        PaqueteImagenResponse imagen = paqueteService.obtenerImagen(id, esAdmin);
+        Long actorId = SecurityUtils.obtenerActorIdOpcional(authentication);
+        PaqueteImagenResponse imagen = paqueteService.obtenerImagen(id, actorId, esAdmin);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(imagen.tipoMime()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")

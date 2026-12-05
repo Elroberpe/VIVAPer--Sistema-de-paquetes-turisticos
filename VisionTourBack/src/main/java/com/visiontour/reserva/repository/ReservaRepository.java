@@ -46,14 +46,18 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("select r from Reserva r where r.id = :id")
     Optional<Reserva> findByIdForUpdate(@Param("id") Long id);
 
-    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
+    // Carga salida, paquete y destino en la misma consulta para evitar N+1 al listar reservas.
+    @EntityGraph(attributePaths = {"salida", "salida.paquete", "salida.paquete.destino"})
     Page<Reserva> findByClienteIdOrderByFechaReservaDescIdDesc(Long clienteId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
+    @EntityGraph(attributePaths = {"salida", "salida.paquete", "salida.paquete.destino"})
     Page<Reserva> findAllByOrderByFechaReservaDescIdDesc(Pageable pageable);
 
-    @EntityGraph(attributePaths = {"salida", "salida.paquete"})
+    @EntityGraph(attributePaths = {"salida", "salida.paquete", "salida.paquete.destino"})
     Page<Reserva> findByEstadoOrderByFechaReservaDescIdDesc(EstadoReserva estado, Pageable pageable);
+
+    // Permite validar si un cliente reservó este paquete (autorización de imagen aunque pase a INACTIVO).
+    boolean existsByClienteIdAndSalidaPaqueteId(Long clienteId, Long paqueteId);
 
     // Selecciona IDs candidatos para procesar vencimientos o retenciones al llegar la fecha de salida.
     @Query("""

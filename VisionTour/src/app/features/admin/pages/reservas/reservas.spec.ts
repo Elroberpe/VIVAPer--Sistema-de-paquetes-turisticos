@@ -9,7 +9,7 @@ import { AuthSessionService } from '../../../../core/auth/auth-session.service';
 import { AuthRepository } from '../../../auth/data-access/auth.repository';
 import { SesionAdmin } from '../../../auth/models/sesion';
 import { ReservaDetalleResponse, ReservasPaginaResponse } from '../../../reservas/models/reserva';
-import { ReservasAdmin } from './reservas';
+import { DetalleReservaAdmin } from './detalle-reserva-admin';
 
 const clienteReserva = {
   id: 7, nombre: 'Luis', apellido: 'Viajero', usuario: 'luis', correo: 'luis@example.test', celular: '987654321', rol: 'CLIENTE', activo: true, fechaRegistro: '2026-10-15T09:00:00'
@@ -68,7 +68,6 @@ const detallePendiente: ReservaDetalleResponse = {
 describe('Panel Admin — Reservas y Pagos', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
-  let vista: ReservasAdmin;
   const sesionAdmin: SesionAdmin = { usuarioId: '1', nombre: 'Ana Admin', correo: 'ana@example.test', rol: 'Administrador', expiraEn: Date.now() + 900000 };
 
   beforeEach(() => {
@@ -95,43 +94,41 @@ describe('Panel Admin — Reservas y Pagos', () => {
     harness.detectChanges();
   }
 
-  async function abrir(ruta = '/admin/reservas', datos = paginaReservas) {
+  async function abrirListado(ruta = '/admin/reservas', datos = paginaReservas) {
     await TestBed.inject(AuthSessionService).ingresar('ana@example.test', 'clave');
     harness = await RouterTestingHarness.create(ruta);
-    vista = harness.routeDebugElement!.query(By.directive(ReservasAdmin)).componentInstance as ReservasAdmin;
-
-    const dialog = vista.detalleModal().dialog().nativeElement;
-    Object.defineProperties(dialog, {
-      showModal: { value: vi.fn(() => dialog.setAttribute('open', '')) },
-      close: { value: vi.fn(() => dialog.removeAttribute('open')) }
-    });
-
     const req = http.expectOne(r => r.url === '/api/reservas');
     req.flush(datos);
     await renderizar();
     return req;
   }
 
-  it('filtra por EstadoReserva y muestra indicador de revisión manual', async () => {
-    await abrir('/admin/reservas?estado=OBSERVADA', {
+  async function abrirDetalle(id = 51): Promise<DetalleReservaAdmin> {
+    await TestBed.inject(AuthSessionService).ingresar('ana@example.test', 'clave');
+    harness = await RouterTestingHarness.create(`/admin/reservas/${id}`);
+    return harness.routeDebugElement!.query(By.directive(DetalleReservaAdmin)).componentInstance as DetalleReservaAdmin;
+  }
+
+  it('filtra por EstadoReserva, muestra revisión manual y enlaza a la página de detalle', async () => {
+    await abrirListado('/admin/reservas?estado=OBSERVADA', {
       ...paginaReservas,
       content: [{ ...paginaReservas.content[0], estadoReserva: 'OBSERVADA', estadoPago: 'RECHAZADO', requiereRevisionManual: true }]
     });
     expect(harness.routeNativeElement!.textContent).toContain('Revisión manual');
+    const enlace = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a.detail-action');
+    expect(enlace?.getAttribute('href')).toBe('/admin/reservas/51');
   });
 
   it('aprueba un pago pendiente con numeroVersion y movimiento verificado', async () => {
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+    const pagina = await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush(detallePendiente);
     http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '1').flush(new Blob(['img']));
     await renderizar();
 
-    expect(modal.puedeAprobar()).toBe(true);
-    modal.aprobarForm.patchValue({ cuentaReceptora: 'BCP_01', referenciaOperacion: '009821', importeVerificado: 800 });
-    const acc = modal.ejecutarAprobar();
+    expect(pagina.puedeAprobar()).toBe(true);
+    pagina.aprobarForm.patchValue({ cuentaReceptora: 'BCP_01', referenciaOperacion: '009821', importeVerificado: 800 });
+    const acc = pagina.ejecutarAprobar();
     const patch = http.expectOne('/api/reservas/51/aprobar');
     expect(patch.request.method).toBe('PATCH');
     expect(patch.request.body).toEqual({
@@ -141,7 +138,6 @@ describe('Panel Admin — Reservas y Pagos', () => {
     patch.flush({});
     await acc;
 
-    http.expectOne(r => r.url === '/api/reservas').flush(paginaReservas);
     http.expectOne('/api/reservas/51').flush({ ...detallePendiente, estadoReserva: 'CONFIRMADA', estadoPago: 'APROBADO' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['img']));
   });
@@ -160,24 +156,22 @@ describe('Panel Admin — Reservas y Pagos', () => {
       }
     };
 
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+    const pagina = await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush(detalleRetenida);
     http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '2').flush(new Blob(['img']));
     await renderizar();
 
-    expect(modal.puedeAprobar()).toBe(false);
-    expect(modal.puedeResolver()).toBe(true);
+    expect(pagina.puedeAprobar()).toBe(false);
+    expect(pagina.puedeResolver()).toBe(true);
 
-    modal.resolverForm.patchValue({ decision: 'CANCELAR_SIN_ABONO', motivo: 'Sin abono en cuenta', confirmarSinAbono: false });
-    await modal.ejecutarResolver();
-    expect(modal.errorAccion()).toContain('Debes confirmar explícitamente');
+    pagina.resolverForm.patchValue({ decision: 'CANCELAR_SIN_ABONO', motivo: 'Sin abono en cuenta', confirmarSinAbono: false });
+    await pagina.ejecutarResolver();
+    expect(pagina.errorAccion()).toContain('Debes confirmar explícitamente');
     http.expectNone('/api/reservas/51/resolver');
 
-    modal.resolverForm.controls.confirmarSinAbono.setValue(true);
-    const res = modal.ejecutarResolver();
+    pagina.resolverForm.controls.confirmarSinAbono.setValue(true);
+    const res = pagina.ejecutarResolver();
     const patch = http.expectOne('/api/reservas/51/resolver');
     expect(patch.request.body).toEqual({
       decision: 'CANCELAR_SIN_ABONO',
@@ -188,7 +182,6 @@ describe('Panel Admin — Reservas y Pagos', () => {
     patch.flush({});
     await res;
 
-    http.expectOne(r => r.url === '/api/reservas').flush(paginaReservas);
     http.expectOne('/api/reservas/51').flush({ ...detalleRetenida, estadoReserva: 'CANCELADA', resultadoCierre: 'SIN_ABONO', requiereRevisionManual: false });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['img']));
   });
@@ -213,46 +206,42 @@ describe('Panel Admin — Reservas y Pagos', () => {
         }
       }
     };
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+    const pagina = await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush(detalleConHistorial);
     const usuario = http.expectOne('/api/usuarios/7');
     expect(usuario.request.headers.get('Authorization')).toBe('Bearer jwt-admin');
     usuario.flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '2').flush(new Blob(['v2']));
     await renderizar();
-    const dialog = modal.dialog().nativeElement;
-    expect(dialog.querySelector('.services-list')?.textContent).toContain('Transporte');
-    expect(dialog.querySelector('.itinerary-list')?.textContent).toContain('Traslado al hotel');
-    expect(dialog.querySelector('.resubmit-box')).toBeNull();
-    expect(dialog.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
-    expect(dialog.querySelector('.customer-details')?.textContent).toContain('luis@example.test');
-    expect(dialog.textContent).toContain('Historial de comprobantes');
-    const versionAnterior = Array.from(dialog.querySelectorAll<HTMLButtonElement>('.receipt-version-controls button')).find(button => button.textContent?.trim() === 'v1')!;
+    const vistaDom = harness.routeNativeElement!;
+    expect(vistaDom.querySelector('.services-list')?.textContent).toContain('Transporte');
+    expect(vistaDom.querySelector('.itinerary-list')?.textContent).toContain('Traslado al hotel');
+    expect(vistaDom.querySelector('.resubmit-box')).toBeNull();
+    expect(vistaDom.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
+    expect(vistaDom.querySelector('.customer-details')?.textContent).toContain('luis@example.test');
+    expect(vistaDom.querySelector('#obs-motivo')).toBeNull();
+    expect(vistaDom.textContent).toContain('Historial de comprobantes');
+    const versionAnterior = Array.from(vistaDom.querySelectorAll<HTMLButtonElement>('.receipt-version-controls button')).find(button => button.textContent?.trim() === 'v1')!;
     versionAnterior.click();
     http.expectOne(r => r.url === '/api/reservas/51/comprobante' && r.params.get('numeroVersion') === '1').flush(new Blob(['v1']));
     await renderizar();
-    const datosPago = dialog.querySelector('.receipt-viewer')!.closest('article')!.querySelector('dl')!.textContent;
+    const datosPago = vistaDom.querySelector('.receipt-viewer')!.closest('article')!.querySelector('dl')!.textContent;
     expect(datosPago).toContain('Yape'); expect(datosPago).toContain('Rechazado'); expect(datosPago).toContain('25/12/2026 09:00');
-    expect(dialog.querySelector('.receipt-preview')?.getAttribute('alt')).toContain('versión 1');
-    expect(modal.detalle()?.numeroVersion).toBe(2);
-    modal.aprobarForm.patchValue({ referenciaOperacion: '009821', importeVerificado: 800 });
-    const aprobar = modal.ejecutarAprobar();
+    expect(vistaDom.querySelector('.receipt-preview')?.getAttribute('alt')).toContain('versión 1');
+    expect(pagina.detalle()?.numeroVersion).toBe(2);
+    pagina.aprobarForm.patchValue({ referenciaOperacion: '009821', importeVerificado: 800 });
+    const aprobar = pagina.ejecutarAprobar();
     const peticion = http.expectOne('/api/reservas/51/aprobar');
     expect(peticion.request.body.numeroVersion).toBe(2);
     peticion.flush({}); await aprobar;
-    http.expectOne(r => r.url === '/api/reservas').flush(paginaReservas);
     http.expectOne('/api/reservas/51').flush({ ...detalleConHistorial, estadoReserva: 'CONFIRMADA', estadoPago: 'APROBADO' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['v2']));
   });
 
-  it('carga la imagen con JWT y libera la imagen y el comprobante al cerrar el modal', async () => {
+  it('carga la imagen con JWT y libera la imagen y el comprobante al salir de la página', async () => {
     const crearUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:recibo').mockReturnValueOnce('blob:paquete');
     const revocarUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+    await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush({ ...detallePendiente, paqueteImagen: '/api/paquetes/10/imagen' });
     http.expectOne('/api/usuarios/7').flush(clienteReserva);
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
@@ -261,44 +250,43 @@ describe('Panel Admin — Reservas y Pagos', () => {
     expect(imagen.request.headers.get('Authorization')).toBe('Bearer jwt-admin');
     imagen.flush(new Blob(['paquete'])); await renderizar();
     expect(crearUrl).toHaveBeenCalledTimes(2);
-    modal.cerrar(); await renderizar();
-    expect(modal.dialog().nativeElement.open).toBe(false);
+    await harness.navigateByUrl('/admin/reservas');
+    http.expectOne(r => r.url === '/api/reservas').flush(paginaReservas);
+    await renderizar();
     expect(revocarUrl).toHaveBeenCalledWith('blob:recibo');
     expect(revocarUrl).toHaveBeenCalledWith('blob:paquete');
   });
 
   it('mantiene la reserva visible si falla el cliente y reintenta solo esa consulta', async () => {
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+    const pagina = await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush(detallePendiente);
     http.expectOne('/api/usuarios/7').flush(null, { status: 500, statusText: 'Server Error' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
     await renderizar();
-    expect(modal.dialog().nativeElement.querySelector('.package-overview')?.textContent).toContain('Machu Picchu Clásico');
-    expect(modal.errorCliente()).toBeTruthy();
-    modal.dialog().nativeElement.querySelector<HTMLButtonElement>('.customer-card button')!.click();
+    const vistaDom = harness.routeNativeElement!;
+    expect(vistaDom.querySelector('.package-overview')?.textContent).toContain('Machu Picchu Clásico');
+    expect(pagina.errorCliente()).toBeTruthy();
+    vistaDom.querySelector<HTMLButtonElement>('.customer-card button')!.click();
     http.expectNone('/api/reservas/51');
     http.expectOne('/api/usuarios/7').flush(clienteReserva); await renderizar();
-    expect(modal.errorCliente()).toBe('');
-    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
+    expect(pagina.errorCliente()).toBe('');
+    expect(vistaDom.querySelector('.customer-details')?.textContent).toContain('Luis Viajero');
   });
 
-  it('cancela la consulta del cliente anterior al abrir otra reserva', async () => {
-    await abrir();
-    const modal = vista.detalleModal();
-    modal.abrir(51);
+  it('cancela la consulta del cliente anterior al navegar a otra reserva', async () => {
+    const pagina = await abrirDetalle(51);
     http.expectOne('/api/reservas/51').flush(detallePendiente);
     const anterior = http.expectOne('/api/usuarios/7');
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
-    modal.abrir(52);
+    await harness.navigateByUrl('/admin/reservas/52');
     expect(anterior.cancelled).toBe(true);
-    expect(modal.cliente()).toBeNull();
+    expect(pagina.cliente()).toBeNull();
     http.expectOne('/api/reservas/52').flush({ ...detallePendiente, id: 52, detalleAdministrativo: { ...detallePendiente.detalleAdministrativo!, clienteId: 8 } });
     http.expectOne('/api/usuarios/8').flush({ ...clienteReserva, id: 8, nombre: 'Ana', apellido: 'Viajera' });
     http.expectOne(r => r.url === '/api/reservas/52/comprobante').flush(new Blob(['recibo']));
     await renderizar();
-    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).toContain('Ana Viajera');
-    expect(modal.dialog().nativeElement.querySelector('.customer-details')?.textContent).not.toContain('Luis Viajero');
+    const vistaDom = harness.routeNativeElement!;
+    expect(vistaDom.querySelector('.customer-details')?.textContent).toContain('Ana Viajera');
+    expect(vistaDom.querySelector('.customer-details')?.textContent).not.toContain('Luis Viajero');
   });
 });
