@@ -3,3 +3,13 @@
 .services-list li { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); text-align: center; color: var(--color-brand); font-size: var(--type-label-sm-size); overflow-wrap: anywhere; min-width: 0; }
 .services-list i { color: var(--color-action-readable); font-size: 24px; }
 .section-empty { color: var(--color-text-muted); font-size: var(--type-body-sm-size); margin: 0; }
+:host(.booking-view) { container-type: inline-size; }
+:host(.booking-view) .services-list { gap: var(--space-sm); padding: var(--space-lg) var(--space-md); }
+:host(.booking-view) .services-list li { padding-inline: var(--space-sm); font-size: var(--type-body-sm-size); font-weight: var(--type-label-weight); }
+:host(.booking-view) .services-list li + li { border-inline-start: 1px solid var(--color-border-control); }
+:host(.booking-view) .services-list i { font-size: var(--type-headline-md-size); }
+@container (width < 600px) {
+  :host(.booking-view) .services-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-sm); }
+  :host(.booking-view) .services-list li + li { border-inline-start: 0; }
+  :host(.booking-view) .services-list li:nth-child(even) { border-inline-start: 1px solid var(--color-border-control); }
+}

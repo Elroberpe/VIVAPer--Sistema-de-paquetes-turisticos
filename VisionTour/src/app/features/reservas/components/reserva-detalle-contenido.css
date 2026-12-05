@@ -70,3 +70,42 @@
 @container (width < 760px) { .detail-header, .detail-grid, .package-overview-body { grid-template-columns: minmax(0, 1fr); } }
 @container (width < 760px) { :host(.admin-layout) .detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cliente' 'paquete' 'fechas' 'servicios' 'itinerario' 'pago' 'historial'; } }
 @container (width < 576px) { .detail-card { padding: var(--space-md); } .package-overview-body { gap: var(--space-md); } .package-image { height: auto; aspect-ratio: 2 / 1; } }
+
+/* Composición del detalle del viajero; administración conserva su distribución. */
+:host(.client-layout) .detail-header { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); border-bottom: 0; padding-bottom: 0; }
+:host(.client-layout) .detail-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+:host(.client-layout) .detail-badges { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-lg); }
+:host(.client-layout) .reservation-reference { font-size: var(--type-title-size); }
+:host(.client-layout) .reservation-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
+:host(.client-layout) .reservation-date { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+:host(.client-layout) .reservation-date small { min-width: 0; }
+:host(.client-layout) .reservation-date .status-badge { flex-shrink: 0; }
+:host(.client-layout) .status-badge { justify-self: start; }
+:host(.client-layout) .package-overview-body { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-lg); }
+:host(.client-layout) .package-image { height: 210px; border-radius: var(--radius-control); }
+:host(.client-layout) .package-title { display: block; font-size: var(--type-headline-md-size); line-height: var(--type-headline-md-leading); margin: 0 0 var(--space-sm); }
+:host(.client-layout) .package-meta { gap: var(--space-md); font-size: var(--type-body-sm-size); }
+:host(.client-layout) .package-meta i { font-size: var(--type-title-size); }
+:host(.client-layout) .summary-list dt,
+:host(.client-layout) .summary-list dd { font-size: var(--type-body-sm-size); overflow-wrap: anywhere; }
+:host(.client-layout) .summary-list dt { flex: 1; min-width: 0; }
+:host(.client-layout) .summary-list dd { min-width: 0; max-width: 60%; font-variant-numeric: tabular-nums; }
+:host(.client-layout) .payment-total strong { font-size: var(--type-headline-md-size); }
+:host(.client-layout) .receipt-summary-row { align-items: center; }
+:host(.client-layout) .receipt-stage { width: 96px; height: 76px; padding: 0; margin: 0 0 0 auto; overflow: hidden; background: var(--color-subtle); }
+:host(.client-layout) .receipt-preview { width: 100%; height: 100%; object-fit: contain; border-radius: 0; box-shadow: none; }
+:host(.client-layout) .receipt-expand-btn { inset: 0; width: 100%; height: 100%; justify-content: flex-end; align-items: flex-end; border-radius: 0; background: transparent; }
+:host(.client-layout) .receipt-expand-btn i { display: grid; place-items: center; width: 32px; height: 32px; background: var(--color-brand); border-radius: var(--radius-sm); }
+:host(.client-layout) .receipt-expand-btn:hover { background: var(--color-border-control); }
+:host(.client-layout) .receipt-expand-btn:focus-visible { outline-offset: -4px; }
+:host(.client-layout) .receipt-version { display: block; margin-top: var(--space-xs); font-size: var(--type-caption-size); color: var(--color-text-muted); }
+.receipt-unavailable { color: var(--color-text-muted); font-size: var(--type-body-sm-size); margin: var(--space-sm) 0 0; }
+@container (width < 960px) {
+  :host(.client-layout) .detail-header, :host(.client-layout) .detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 576px) {
+  :host(.client-layout) .package-overview-body { grid-template-columns: minmax(0, 1fr); }
+  :host(.client-layout) .package-image { height: auto; aspect-ratio: 3 / 2; }
+  :host(.client-layout) .detail-badges { padding: var(--space-md); }
+  :host(.client-layout) .detail-badges .status-badge { font-size: var(--type-caption-size); }
+}

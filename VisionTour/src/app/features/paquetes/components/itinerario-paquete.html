@@ -3,7 +3,10 @@
   @if (itinerario().length) {
     <ol class="itinerary-list">
       @for (dia of itinerario(); track dia.numeroDia) {
-        <li><span class="day-number" aria-hidden="true">{{ dia.numeroDia }}</span><div><h3>Día {{ dia.numeroDia }}</h3><p>{{ dia.descripcion }}</p></div></li>
+        <li>
+          <span class="day-number" aria-hidden="true">@if (presentacionReserva()) { <i class="bi bi-calendar-event"></i> } @else { {{ dia.numeroDia }} }</span>
+          <div class="day-content"><h3>Día {{ dia.numeroDia }}</h3><p>{{ dia.descripcion }}</p></div>
+        </li>
       }
     </ol>
   } @else {
