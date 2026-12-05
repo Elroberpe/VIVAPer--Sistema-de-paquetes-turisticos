@@ -26,7 +26,7 @@
     </div>
   } @else {
     @let r = estado().reserva!;
-    <vp-reserva-detalle-contenido [reserva]="r" [comprobanteUrl]="comprobanteUrl()" [cargandoComprobante]="cargandoComprobante()" [errorCargaComprobante]="errorCargaComprobante()">
+    <vp-reserva-detalle-contenido [vistaCliente]="true" [reserva]="r" [comprobanteUrl]="comprobanteUrl()" [cargandoComprobante]="cargandoComprobante()" [errorCargaComprobante]="errorCargaComprobante()">
       <div reserva-encabezado class="detail-heading">
         <h1 class="page-heading"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Detalle de mi reserva</h1>
         <p class="page-description">Consulta la información de tu viaje y el estado de tu pago.</p>

@@ -7,3 +7,15 @@
 .itinerary-list h3 { font-size: var(--type-body-sm-size); font-weight: 700; margin: 0 0 var(--space-xs); }
 .itinerary-list p, .section-empty { color: var(--color-text-muted); font-size: var(--type-body-sm-size); margin: 0; overflow-wrap: anywhere; }
 .itinerary-list p { white-space: pre-line; }
+:host(.booking-view) .itinerary-list { padding-inline-start: var(--space-lg); }
+:host(.booking-view) .itinerary-list li { padding-block: var(--space-md); }
+:host(.booking-view) .itinerary-list li:first-child { padding-top: 0; }
+:host(.booking-view) .itinerary-list li:last-child { padding-bottom: 0; }
+:host(.booking-view) .itinerary-list li::after { content: ''; position: absolute; left: calc(-1 * var(--space-lg)); top: calc(var(--space-md) + 20px); width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--color-action-readable); }
+:host(.booking-view) .itinerary-list li:first-child::after { top: 20px; }
+:host(.booking-view) .itinerary-list li:not(:last-child)::before { left: calc(-1 * var(--space-lg) + 4px); top: calc(var(--space-md) + 25px); bottom: calc(-1 * var(--space-md) - 20px); border-color: var(--color-border-control); }
+:host(.booking-view) .itinerary-list li:first-child:not(:last-child)::before { top: 25px; }
+:host(.booking-view) .day-number { width: 50px; height: 50px; border-radius: var(--radius-control); font-size: var(--type-headline-md-size); }
+:host(.booking-view) .day-content { flex: 1; min-width: 0; }
+:host(.booking-view) .itinerary-list li + li { border-top: 1px solid var(--color-border-subtle); }
+:host(.booking-view) .itinerary-list h3 { font-size: var(--type-body-size); }

@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ReservaDetalleResponse } from '../models/reserva';
 import {
   ETIQUETAS_ESTADO_PAGO,
@@ -15,12 +15,14 @@ import { ItinerarioPaquete } from '../../paquetes/components/itinerario-paquete'
 
 @Component({
   selector: 'vp-reserva-detalle-contenido',
-  imports: [CurrencyPipe, DatePipe, ImagenPaqueteReserva, ServiciosIncluidos, ItinerarioPaquete],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ImagenPaqueteReserva, ServiciosIncluidos, ItinerarioPaquete],
+  host: { '[class.client-layout]': 'vistaCliente()' },
   templateUrl: './reserva-detalle-contenido.html',
   styleUrl: './reserva-detalle-contenido.css'
 })
 export class ReservaDetalleContenido {
   readonly reserva = input.required<ReservaDetalleResponse>();
+  readonly vistaCliente = input(false);
   readonly comprobanteUrl = input<string | null>(null);
   readonly cargandoComprobante = input(false);
   readonly errorCargaComprobante = input('');

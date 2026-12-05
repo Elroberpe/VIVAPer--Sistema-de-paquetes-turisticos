@@ -2,9 +2,25 @@
 <div class="detail-header">
   <ng-content select="[reserva-encabezado]" />
   <div class="detail-badges">
-    <div class="reservation-reference"><strong>Reserva #{{ r.id }}</strong><small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small></div>
-    <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
-    <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+    <div class="reservation-reference">
+      @if (vistaCliente()) {
+        <div class="reservation-title">
+          <strong>Reserva #{{ r.id }}</strong>
+          <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
+        </div>
+        <div class="reservation-date">
+          <small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small>
+          <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+        </div>
+      } @else {
+        <strong>Reserva #{{ r.id }}</strong>
+        <small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small>
+      }
+    </div>
+    @if (!vistaCliente()) {
+      <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
+      <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+    }
   </div>
   <ng-content select="[reserva-acciones-cabecera]" />
 </div>
@@ -41,19 +57,29 @@
   <div class="detail-column">
     <div class="customer-slot"><ng-content select="[reserva-cliente]" /></div>
     <article class="detail-card package-overview">
-      <h2 class="package-section-heading"><i class="bi bi-briefcase" aria-hidden="true"></i> Detalles del paquete</h2>
+      @if (!vistaCliente()) {
+        <h2 class="package-section-heading"><i class="bi bi-briefcase" aria-hidden="true"></i> Detalles del paquete</h2>
+      }
       <div class="package-overview-body">
         <vp-imagen-paquete-reserva class="package-image" [ruta]="r.paqueteImagen" />
         <div class="package-info">
-          <h3 class="package-title">{{ r.paqueteNombre }}</h3>
+          @if (vistaCliente()) {
+            <h2 class="package-title">{{ r.paqueteNombre }}</h2>
+          } @else {
+            <h3 class="package-title">{{ r.paqueteNombre }}</h3>
+          }
           @if (r.paqueteSubtitulo) { <p class="package-subtitle">{{ r.paqueteSubtitulo }}</p> }
           <div class="package-meta">
             @if (r.destinoNombre || r.destinoUbicacion) {
               <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ r.destinoNombre }}@if (r.destinoNombre && r.destinoUbicacion && r.destinoNombre !== r.destinoUbicacion) { · }@if (r.destinoUbicacion !== r.destinoNombre) { {{ r.destinoUbicacion }} }</span>
             }
             <span><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ r.duracionDias }} {{ r.duracionDias === 1 ? 'día' : 'días' }} / {{ r.duracionNoches }} {{ r.duracionNoches === 1 ? 'noche' : 'noches' }}</span>
+            @if (vistaCliente()) {
+              <span><i class="bi bi-people" aria-hidden="true"></i> {{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'pasajero' : 'pasajeros' }}</span>
+            }
           </div>
         </div>
+        @if (!vistaCliente()) {
         <aside class="package-pricing-box" aria-label="Resumen de precio del paquete">
           <div class="pricing-block">
             <span class="pricing-label">Precio por persona:</span>
@@ -68,22 +94,35 @@
             <strong class="pricing-total">{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
           </div>
         </aside>
+        }
       </div>
     </article>
-    <vp-servicios-incluidos class="services-section" [servicios]="r.servicios" />
-    <vp-itinerario-paquete class="itinerary-section" [itinerario]="r.itinerario" />
+    <vp-servicios-incluidos class="services-section" [presentacionReserva]="vistaCliente()" [servicios]="r.servicios" />
+    <vp-itinerario-paquete class="itinerary-section" [presentacionReserva]="vistaCliente()" [itinerario]="r.itinerario" />
     <div class="history-slot"><ng-content select="[reserva-historial]" /></div>
   </div>
   <div class="detail-column">
     <article class="detail-card travel-dates">
       <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> Datos del viaje</h2>
       <dl class="summary-list">
-        <div><dt>Inicio</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
-        <div><dt>Fin</dt><dd>{{ r.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+        <div><dt>{{ vistaCliente() ? 'Fecha de salida:' : 'Inicio' }}</dt><dd>{{ r.fechaSalida + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+        <div><dt>{{ vistaCliente() ? 'Fecha de retorno:' : 'Fin' }}</dt><dd>{{ r.fechaRetorno + 'T12:00:00Z' | date:'d MMM y':'UTC' }}</dd></div>
+        @if (vistaCliente()) {
+          <div><dt>Pasajeros:</dt><dd>{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</dd></div>
+        }
       </dl>
     </article>
+    @if (vistaCliente()) {
+      <article class="detail-card payment-summary">
+        <h2><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> Resumen de pago</h2>
+        <dl class="summary-list">
+          <div><dt>Precio por persona:</dt><dd>{{ r.precioUnitario | currency:'PEN':'symbol':'1.2-2' }}</dd></div>
+          <div class="payment-total"><dt>Total de la reserva:</dt><dd><strong>{{ r.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
+        </dl>
+      </article>
+    }
     <article class="detail-card payment-receipt">
-      <h2><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> Pago y comprobante</h2>
+      <h2><i class="bi bi-file-earmark-text" aria-hidden="true"></i> {{ vistaCliente() ? 'Pago' : 'Pago y comprobante' }}</h2>
       @let metodoMostrado = comprobanteMostrado()?.metodoPago ?? r.metodoPago;
       @let estadoMostrado = comprobanteMostrado()?.estado ?? r.estadoPago;
       <dl class="summary-list">
@@ -96,6 +135,15 @@
             </span>
           </dd>
         </div>
+        @if (vistaCliente()) {
+          <div class="receipt-summary-row">
+            <dt>Comprobante:</dt>
+            <dd>
+              <ng-container [ngTemplateOutlet]="imagenComprobante" />
+              <small class="receipt-version">Versión {{ versionMostrada() }} @if (r.reenvioUtilizado) { (reenvío utilizado) }</small>
+            </dd>
+          </div>
+        }
         <div>
           <dt>Estado:</dt>
           <dd>
@@ -105,10 +153,12 @@
             </span>
           </dd>
         </div>
+        @if (!vistaCliente()) {
         <div>
           <dt>Comprobante:</dt>
           <dd>Versión {{ versionMostrada() }} @if (versionMostrada() === r.numeroVersion && r.reenvioUtilizado) { (reenvío utilizado) }</dd>
         </div>
+        }
         <div>
           <dt>Fecha de envío:</dt>
           <dd>{{ (comprobanteMostrado()?.fechaEnvio ?? r.fechaEnvioComprobante) | date:'dd/MM/yyyy HH:mm' }}</dd>
@@ -116,8 +166,13 @@
       </dl>
 
       <ng-content select="[reserva-comprobante-controles]" />
+      @if (!vistaCliente()) {
       <details class="receipt-viewer" [open]="comprobanteExpandido()">
         <summary>Comprobante de pago:</summary>
+        <ng-container [ngTemplateOutlet]="imagenComprobante" />
+      </details>
+      }
+      <ng-template #imagenComprobante>
         @if (cargandoComprobante()) {
           <p class="mt-2 mb-0" role="status">Cargando imagen…</p>
         } @else if (errorCargaComprobante()) {
@@ -129,8 +184,10 @@
             </a>
             <img class="receipt-preview" [src]="comprobanteUrl()" [alt]="'Comprobante versión ' + versionMostrada() + ' de la reserva #' + r.id">
           </div>
+        } @else {
+          <p class="receipt-unavailable">Comprobante no disponible.</p>
         }
-      </details>
+      </ng-template>
       <ng-content select="[reserva-pago-acciones]" />
     </article>
 
