@@ -2,6 +2,7 @@ package com.visiontour.reserva.repository;
 
 import com.visiontour.reserva.entity.Reserva;
 import com.visiontour.reserva.enums.EstadoReserva;
+import com.visiontour.devolucion.enums.EstadoDevolucion;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,6 +14,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
 
 /**
  * Repositorio principal de reservas, incluyendo cálculo único de ocupación y bloqueo ordenado.
@@ -55,6 +57,25 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
     @EntityGraph(attributePaths = {"salida", "salida.paquete", "salida.paquete.destino"})
     Page<Reserva> findByEstadoOrderByFechaReservaDescIdDesc(EstadoReserva estado, Pageable pageable);
+
+    @EntityGraph(attributePaths = {
+            "salida", "salida.paquete", "salida.paquete.destino"
+    })
+    @Query("""
+        select r from Reserva r
+        where (:estado is null or r.estado = :estado)
+          and (:estadoDevolucion is null or exists (
+              select 1 from PagoDevolucion d
+              where d.pago.reserva.id = r.id
+                and d.estado = :estadoDevolucion
+          ))
+        order by r.fechaReserva desc, r.id desc
+        """)
+    Page<Reserva> findAdministracionFiltrado(
+            @Param("estado") EstadoReserva estado,
+            @Param("estadoDevolucion") EstadoDevolucion estadoDevolucion,
+            Pageable pageable
+    );
 
     // Permite validar si un cliente reservó este paquete (autorización de imagen aunque pase a INACTIVO).
     boolean existsByClienteIdAndSalidaPaqueteId(Long clienteId, Long paqueteId);

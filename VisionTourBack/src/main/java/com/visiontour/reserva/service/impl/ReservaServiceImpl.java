@@ -504,4 +504,35 @@ public class ReservaServiceImpl implements ReservaService {
         decision.setFecha(fecha);
         reservaDecisionRepository.save(decision);
     }
+    @Override
+    public void registrarDecisionDevolucion(
+            Reserva reserva,
+            Long adminId,
+            String observacion,
+            LocalDateTime ahora
+    ) {
+        if (reserva == null || adminId == null || ahora == null) {
+            throw new SolicitudInvalidaException(
+                    "Los datos de la decisión de devolución son obligatorios."
+            );
+        }
+
+        if (observacion != null && observacion.length() > 500) {
+            throw new SolicitudInvalidaException(
+                    "La observación no debe superar los 500 caracteres."
+            );
+        }
+
+        String motivo = observacion == null || observacion.isBlank()
+                ? null
+                : observacion.trim();
+
+        registrarDecision(
+                reserva,
+                adminId,
+                AccionReserva.DEVOLUCION,
+                motivo,
+                ahora
+        );
+    }
 }
