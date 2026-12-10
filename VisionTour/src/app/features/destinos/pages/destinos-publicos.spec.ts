@@ -121,8 +121,8 @@ describe('Destinos para visitantes', () => {
     expect(harness.routeNativeElement!.textContent).toContain(destino.ubicacion);
     expect(harness.routeNativeElement!.textContent).toContain(destino.subtitulo);
     expect(harness.routeNativeElement!.querySelector('.destination-description')?.textContent).toBe(destino.descripcion);
-    expect(harness.routeNativeElement!.querySelector('.destination-links a')?.getAttribute('href')).toBe('/paquetes');
-    expect(harness.routeNativeElement!.querySelector('.destination-links a.text-link')?.getAttribute('href')).toBe('/destinos');
+    expect(harness.routeNativeElement!.querySelector('.destination-packages-header a.text-link')?.getAttribute('href')).toBe('/paquetes?destinoId=37');
+    expect(harness.routeNativeElement!.querySelector('.destination-footer-nav a.text-link')?.getAttribute('href')).toBe('/destinos');
     expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card')).toHaveLength(1);
     expect(harness.routeNativeElement!.textContent).toContain(paquetePublicado.nombre);
   });

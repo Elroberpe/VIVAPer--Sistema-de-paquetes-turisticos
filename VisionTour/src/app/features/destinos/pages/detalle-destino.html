@@ -12,10 +12,6 @@
     <div class="destination-content">
       <h2>Descubre {{ destino.nombre }}</h2>
       <p class="destination-description">{{ destino.descripcion }}</p>
-      <div class="destination-links">
-        <a class="btn btn-primary" routerLink="/paquetes">Ver todas las experiencias <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-        <a class="text-link" routerLink="/destinos">Volver a destinos <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-      </div>
     </div>
 
     <section class="destination-packages" aria-labelledby="destino-paquetes-titulo" [attr.aria-busy]="estadoPaquetes().cargando">
@@ -26,7 +22,7 @@
         </div>
         @if (!estadoPaquetes().cargando && !estadoPaquetes().error && estadoPaquetes().datos.totalElements > 0) {
           <a class="text-link" routerLink="/paquetes" [queryParams]="{ destinoId: destino.idDestino }">
-            Ver en experiencias <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+            Filtrar en catálogo <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
           </a>
         }
       </div>
@@ -45,7 +41,7 @@
           <i class="bi bi-suitcase-lg" aria-hidden="true"></i>
           <h3>Este destino aún no tiene paquetes publicados.</h3>
           <p>Puedes seguir explorando otras experiencias disponibles en el Perú.</p>
-          <a class="btn btn-primary" routerLink="/paquetes">Explorar experiencias</a>
+          <a class="btn btn-primary" routerLink="/paquetes">Explorar otras experiencias</a>
         </div>
       } @else {
         <div class="row g-4">
@@ -67,6 +63,10 @@
           </div>
         }
       }
+
+      <div class="destination-footer-nav">
+        <a class="text-link" routerLink="/destinos"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a destinos</a>
+      </div>
     </section>
   }
 </section>
