@@ -83,6 +83,32 @@ class ReservaCancelacionControllerTests {
     }
 
     @Test
+    void cancelarRetenidaDeserializaMontoDevolucionYDelegaEnWorkflow() throws Exception {
+        CancelarReservaRequest esperado = new CancelarReservaRequest("Abono parcial", new BigDecimal("400.00"));
+        CancelacionReservaResponse respuesta = new CancelacionReservaResponse(
+                52L, EstadoReserva.CANCELADA, EstadoPago.RECHAZADO,
+                ResultadoCierre.CON_DEVOLUCION, true, 100, new BigDecimal("400.00"));
+        when(workflowService.cancelar(52L, 99L, esperado)).thenReturn(respuesta);
+
+        String json = """
+                {
+                  "motivo": "Abono parcial",
+                  "montoDevolucion": 400.00
+                }
+                """;
+
+        mockMvc.perform(patch("/api/reservas/52/cancelar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .principal(adminAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.montoDevuelto").value(400.0))
+                .andExpect(jsonPath("$.requiereDevolucion").value(true));
+
+        verify(workflowService).cancelar(52L, 99L, esperado);
+    }
+
+    @Test
     void cancelarRechazaMotivoVacioCon400() throws Exception {
         String json = """
                 {

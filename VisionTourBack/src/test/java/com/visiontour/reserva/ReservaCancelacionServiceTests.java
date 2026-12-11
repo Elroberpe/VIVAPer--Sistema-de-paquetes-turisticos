@@ -187,7 +187,7 @@ class ReservaCancelacionServiceTests {
     }
 
     @Test
-    void cancelarConfirmadaConMontoRecibidoManualLanza400() {
+    void cancelarConfirmadaConMontoDevolucionManualLanza400() {
         Reserva r = crearReserva(EstadoReserva.CONFIRMADA, LocalDate.of(2026, 12, 20), new BigDecimal("1000.00"), false);
         assertThatThrownBy(() -> service.cancelarReserva(
                 r, 99L, "Cancelación", new BigDecimal("500.00"), LocalDateTime.of(2026, 12, 10, 10, 0)))
@@ -195,7 +195,7 @@ class ReservaCancelacionServiceTests {
     }
 
     @Test
-    void cancelarRetenidaConAbonoParcialYTrasSalidaCalcula100PorCientoDelMontoRecibido() {
+    void cancelarRetenidaConAbonoParcialYTrasSalidaCalcula100PorCientoDelMontoDevolucion() {
         Reserva r = crearReserva(EstadoReserva.OBSERVADA, LocalDate.of(2026, 12, 20), new BigDecimal("1000.00"), true);
         r.setFechaVencimientoCorreccion(LocalDateTime.of(2026, 12, 19, 10, 0));
 
@@ -214,7 +214,7 @@ class ReservaCancelacionServiceTests {
     }
 
     @Test
-    void cancelarRetenidaSinMontoRecibidoOEstadosNoElegiblesFalla() {
+    void cancelarRetenidaSinMontoDevolucionOEstadosNoElegiblesFalla() {
         Reserva retenida = crearReserva(EstadoReserva.PENDIENTE, LocalDate.of(2026, 12, 20), new BigDecimal("1000.00"), true);
         assertThatThrownBy(() -> service.cancelarReserva(
                 retenida, 99L, "Motivo", null, LocalDateTime.of(2026, 12, 15, 10, 0)))
