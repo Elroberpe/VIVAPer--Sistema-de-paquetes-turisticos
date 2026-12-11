@@ -354,7 +354,7 @@ public class ReservaServiceImpl implements ReservaService {
 
     @Override
     public ResultadoCancelacion cancelarReserva(Reserva r, Long adminId, String motivo,
-                                                BigDecimal montoRecibido, LocalDateTime ahora) {
+                                                BigDecimal montoDevolucion, LocalDateTime ahora) {
         Objects.requireNonNull(r, "La reserva es obligatoria.");
         Objects.requireNonNull(ahora, "La fecha y hora actual es obligatoria.");
 
@@ -365,9 +365,9 @@ public class ReservaServiceImpl implements ReservaService {
 
         ResultadoCancelacion resultado;
         if (r.getEstado() == EstadoReserva.CONFIRMADA) {
-            if (montoRecibido != null) {
+            if (montoDevolucion != null) {
                 throw new SolicitudInvalidaException(
-                        "No se debe enviar montoRecibido al cancelar una reserva confirmada.");
+                        "No se debe enviar montoDevolucion al cancelar una reserva confirmada.");
             }
             long diasAnticipacion = ChronoUnit.DAYS.between(
                     ahora.toLocalDate(), r.getSalida().getFechaSalida());
@@ -398,7 +398,7 @@ public class ReservaServiceImpl implements ReservaService {
                         "CANCELACION_NO_ELEGIBLE",
                         "Solo se puede cancelar una reserva confirmada o con retención efectiva.");
             }
-            BigDecimal montoValidado = validarMontoRecibidoRetenida(montoRecibido);
+            BigDecimal montoValidado = validarMontoDevolucionRetenida(montoDevolucion);
             resultado = new ResultadoCancelacion(
                     ResultadoCierre.CON_DEVOLUCION, true, 100, montoValidado, true);
         } else {
@@ -417,18 +417,18 @@ public class ReservaServiceImpl implements ReservaService {
         return resultado;
     }
 
-    private BigDecimal validarMontoRecibidoRetenida(BigDecimal montoRecibido) {
-        if (montoRecibido == null || montoRecibido.compareTo(BigDecimal.ZERO) <= 0) {
+    private BigDecimal validarMontoDevolucionRetenida(BigDecimal montoDevolucion) {
+        if (montoDevolucion == null || montoDevolucion.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SolicitudInvalidaException(
-                    "El monto recibido es obligatorio y debe ser mayor a 0 para cancelar una reserva retenida con abono.");
+                    "El monto a devolver es obligatorio y debe ser mayor a 0 para cancelar una reserva retenida con abono.");
         }
-        if (montoRecibido.stripTrailingZeros().scale() > 2) {
-            throw new SolicitudInvalidaException("El monto recibido no debe tener más de 2 decimales.");
+        if (montoDevolucion.stripTrailingZeros().scale() > 2) {
+            throw new SolicitudInvalidaException("El monto a devolver no debe tener más de 2 decimales.");
         }
-        if (montoRecibido.compareTo(MAX_PRECIO_TOTAL) > 0) {
-            throw new SolicitudInvalidaException("El monto recibido excede el máximo permitido.");
+        if (montoDevolucion.compareTo(MAX_PRECIO_TOTAL) > 0) {
+            throw new SolicitudInvalidaException("El monto a devolver excede el máximo permitido.");
         }
-        return montoRecibido.setScale(2, RoundingMode.UNNECESSARY);
+        return montoDevolucion.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     @Override

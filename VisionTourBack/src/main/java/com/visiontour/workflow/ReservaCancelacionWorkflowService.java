@@ -63,7 +63,7 @@ public class ReservaCancelacionWorkflowService {
         devolucionAperturaPort.ifPresent(port -> port.validarSinDevolucionPrevia(pago.getId()));
 
         ResultadoCancelacion resultado = reservaService.cancelarReserva(
-                reserva, adminId, datos.motivo(), datos.montoRecibido(), ahora);
+                reserva, adminId, datos.motivo(), datos.montoDevolucion(), ahora);
 
         // En retenidas no aprobadas pasamos el pago de EN_REVISION a RECHAZADO; un pago APROBADO nunca cambia.
         if (resultado.esRetenidaConAbono()) {

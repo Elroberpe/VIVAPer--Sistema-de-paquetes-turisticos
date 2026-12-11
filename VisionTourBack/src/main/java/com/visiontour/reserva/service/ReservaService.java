@@ -35,7 +35,7 @@ public interface ReservaService {
     void cancelarSinAbono(Reserva r, Long adminId, String motivo, LocalDateTime ahora);
 
     ResultadoCancelacion cancelarReserva(Reserva r, Long adminId, String motivo,
-                                         BigDecimal montoRecibido, LocalDateTime ahora);
+                                         BigDecimal montoDevolucion, LocalDateTime ahora);
 
     // Scheduler y consultas
     void procesarLimites(Long reservaId);
