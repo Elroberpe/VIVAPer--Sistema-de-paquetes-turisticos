@@ -7,5 +7,6 @@ public enum AccionReserva {
     RETENCION,
     CONFIRMACION,
     CANCELACION,
-    VENCIMIENTO
+    VENCIMIENTO,
+    DEVOLUCION
 }

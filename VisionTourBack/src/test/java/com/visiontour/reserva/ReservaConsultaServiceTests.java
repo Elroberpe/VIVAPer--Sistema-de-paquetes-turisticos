@@ -32,6 +32,7 @@ import com.visiontour.reserva.repository.ReservaRepository;
 import com.visiontour.reserva.service.ReservaConsultaService;
 import com.visiontour.reserva.service.ReservaService;
 import com.visiontour.usuario.entity.Usuario;
+import com.visiontour.devolucion.service.DevolucionService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -66,6 +67,8 @@ class ReservaConsultaServiceTests {
     private PaqueteServicioRepository paqueteServicioRepository;
     @Mock
     private ItinerarioRepository itinerarioRepository;
+    @Mock
+    private DevolucionService devolucionService;
 
     private Clock clock;
     private ReservaConsultaService service;
@@ -76,8 +79,15 @@ class ReservaConsultaServiceTests {
                 LocalDateTime.of(2026, 12, 27, 10, 0, 0).atZone(ZONA_LIMA).toInstant(),
                 ZONA_LIMA);
         service = new ReservaConsultaService(
-                reservaService, pagoService, reservaRepository, reservaDecisionRepository,
-                paqueteServicioRepository, itinerarioRepository, clock);
+                reservaService,
+                pagoService,
+                reservaRepository,
+                reservaDecisionRepository,
+                paqueteServicioRepository,
+                itinerarioRepository,
+                clock,
+                devolucionService
+        );
     }
 
     private Reserva crearReserva(Long id, Long clienteId, LocalDate fechaSalida, EstadoReserva estado) {

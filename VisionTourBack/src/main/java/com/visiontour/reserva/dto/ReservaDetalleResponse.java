@@ -6,6 +6,7 @@ import com.visiontour.paquete.dto.ItinerarioDiaResponse;
 import com.visiontour.paquete.dto.ServicioIncluidoResponse;
 import com.visiontour.reserva.enums.EstadoReserva;
 import com.visiontour.reserva.enums.ResultadoCierre;
+import com.visiontour.devolucion.dto.DevolucionResumenResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -43,6 +44,7 @@ public record ReservaDetalleResponse(
         ResultadoCierre resultadoCierre,
         List<ServicioIncluidoResponse> servicios,
         List<ItinerarioDiaResponse> itinerario,
-        DetalleAdministrativoResponse detalleAdministrativo
+        DetalleAdministrativoResponse detalleAdministrativo,
+        DevolucionResumenResponse devolucion
 ) {
 }

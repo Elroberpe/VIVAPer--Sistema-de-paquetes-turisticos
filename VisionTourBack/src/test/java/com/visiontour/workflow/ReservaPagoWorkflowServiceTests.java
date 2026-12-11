@@ -30,6 +30,9 @@ import com.visiontour.reserva.entity.Reserva;
 import com.visiontour.reserva.enums.EstadoReserva;
 import com.visiontour.reserva.service.ReservaConsultaService;
 import com.visiontour.reserva.service.ReservaService;
+import com.visiontour.devolucion.dto.CompletarDevolucionRequest;
+import com.visiontour.devolucion.dto.DevolucionAdminResponse;
+import com.visiontour.devolucion.enums.EstadoDevolucion;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,6 +46,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
+import com.visiontour.devolucion.service.DevolucionService;
 
 @ExtendWith(MockitoExtension.class)
 class ReservaPagoWorkflowServiceTests {
@@ -55,6 +59,8 @@ class ReservaPagoWorkflowServiceTests {
     private PagoService pagoService;
     @Mock
     private ReservaConsultaService reservaConsultaService;
+    @Mock
+    private DevolucionService devolucionService;
 
     private Clock clock;
     private LocalDateTime ahora;
@@ -64,7 +70,13 @@ class ReservaPagoWorkflowServiceTests {
     void setUp() {
         ahora = LocalDateTime.of(2026, 12, 25, 9, 0, 0);
         clock = Clock.fixed(ahora.atZone(ZONA_LIMA).toInstant(), ZONA_LIMA);
-        workflow = new ReservaPagoWorkflowService(reservaService, pagoService, reservaConsultaService, clock);
+        workflow = new ReservaPagoWorkflowService(
+                reservaService,
+                pagoService,
+                reservaConsultaService,
+                clock,
+                devolucionService
+        );
     }
 
     @Test
@@ -78,7 +90,7 @@ class ReservaPagoWorkflowServiceTests {
                 3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, ahora, false, 10L,
                 new BigDecimal("400.00"), MetodoPago.YAPE, 1, ahora, null, false, null, false, null,
-                List.of(), List.of(), null);
+                List.of(), List.of(), null, null);
 
         when(reservaService.crearPendiente(7L, 10L, 2, new BigDecimal("400.00"), ahora)).thenReturn(reserva);
         when(reservaConsultaService.construirDetalle(reserva, 7L, false, ahora)).thenReturn(detalleEsperado);
@@ -193,5 +205,79 @@ class ReservaPagoWorkflowServiceTests {
         assertThat(respuesta.estadoReserva()).isEqualTo(EstadoReserva.CANCELADA);
         verify(pagoService).resolverPago(pago, cancelar, new BigDecimal("800.00"), 3L, ahora);
         verify(reservaService).cancelarSinAbono(reserva, 3L, "No ingresó abono", ahora);
+    }
+    @Test
+    void completarDevolucionRespetaBloqueosYRegistraDecision() {
+
+        Reserva reserva = new Reserva();
+        reserva.setId(51L);
+        reserva.setEstado(EstadoReserva.CANCELADA);
+
+        Pago pago = new Pago();
+        pago.setId(80L);
+        pago.setReserva(reserva);
+        pago.setEstado(EstadoPago.APROBADO);
+
+        MultipartFile comprobante = mock(MultipartFile.class);
+
+        CompletarDevolucionRequest datos =
+                new CompletarDevolucionRequest(
+                        MetodoPago.YAPE,
+                        CuentaReceptora.BCP_01,
+                        "001234",
+                        null,
+                        "Devolución coordinada"
+                );
+
+        DevolucionAdminResponse esperado =
+                new DevolucionAdminResponse(
+                        1L, 51L, 80L,
+                        EstadoDevolucion.COMPLETADA,
+                        new BigDecimal("500.00"),
+                        ahora,
+                        MetodoPago.YAPE,
+                        CuentaReceptora.BCP_01,
+                        "001234",
+                        null,
+                        3L,
+                        ahora,
+                        true
+                );
+
+        when(reservaService.bloquearParaOperacion(51L))
+                .thenReturn(reserva);
+
+        when(pagoService.bloquearPago(51L))
+                .thenReturn(pago);
+
+        when(devolucionService.completar(
+                pago, datos, comprobante, 3L, ahora
+        )).thenReturn(esperado);
+
+        var resultado = workflow.completarDevolucion(
+                51L, 3L, datos, comprobante
+        );
+
+        assertThat(resultado).isSameAs(esperado);
+
+        InOrder orden = inOrder(
+                reservaService,
+                pagoService,
+                devolucionService
+        );
+
+        orden.verify(reservaService)
+                .bloquearParaOperacion(51L);
+
+        orden.verify(pagoService)
+                .bloquearPago(51L);
+
+        orden.verify(devolucionService)
+                .completar(pago, datos, comprobante, 3L, ahora);
+
+        orden.verify(reservaService)
+                .registrarDecisionDevolucion(
+                        reserva, 3L, "Devolución coordinada", ahora
+                );
     }
 }

@@ -24,7 +24,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
+import com.visiontour.devolucion.dto.CompletarDevolucionRequest;
+import com.visiontour.devolucion.dto.DevolucionAdminResponse;
+import com.visiontour.devolucion.service.DevolucionService;
 /**
  * Coordinador transaccional único de las cinco operaciones de escritura que modifican Reservas y Pagos.
  */
@@ -35,16 +37,20 @@ public class ReservaPagoWorkflowService {
     private final PagoService pagoService;
     private final ReservaConsultaService reservaConsultaService;
     private final Clock clock;
+    private final DevolucionService devolucionService;
 
     public ReservaPagoWorkflowService(
             ReservaService reservaService,
             PagoService pagoService,
             ReservaConsultaService reservaConsultaService,
-            Clock clock) {
+            Clock clock,
+            DevolucionService devolucionService
+    ) {
         this.reservaService = reservaService;
         this.pagoService = pagoService;
         this.reservaConsultaService = reservaConsultaService;
         this.clock = clock;
+        this.devolucionService = devolucionService;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -178,5 +184,43 @@ public class ReservaPagoWorkflowService {
                 indicadores.requiereRevisionManual(),
                 indicadores.permiteReenvio()
         );
+    }
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public DevolucionAdminResponse completarDevolucion(
+            Long reservaId,
+            Long adminId,
+            CompletarDevolucionRequest datos,
+            MultipartFile comprobante
+    ) {
+        if (adminId == null) {
+            throw new AccesoDenegadoNegocioException(
+                    "Se requiere un administrador autenticado."
+            );
+        }
+
+        if (datos == null || comprobante == null) {
+            throw new SolicitudInvalidaException(
+                    "Los datos y el comprobante son obligatorios."
+            );
+        }
+
+        Reserva reserva =
+                reservaService.bloquearParaOperacion(reservaId);
+
+        Pago pago = pagoService.bloquearPago(reservaId);
+
+        LocalDateTime ahora = LocalDateTime.now(clock)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        DevolucionAdminResponse respuesta =
+                devolucionService.completar(
+                        pago, datos, comprobante, adminId, ahora
+                );
+
+        reservaService.registrarDecisionDevolucion(
+                reserva, adminId, datos.observacion(), ahora
+        );
+
+        return respuesta;
     }
 }
