@@ -16,7 +16,7 @@
       </span>
       <div>
         <h1 id="detalle-reserva-admin-titulo">Detalle de reserva</h1>
-        <p class="admin-detail-subtitle">Consulta la información completa de la reserva, el pago y el comprobante enviado.</p>
+        <p class="admin-detail-subtitle">Información de la reserva, pago y comprobante.</p>
       </div>
     </div>
   </header>
@@ -237,10 +237,10 @@
                   </div>
                 } @else {
                   <div class="cancel-warning">
-                    <p><strong>Advertencia obligatoria:</strong> Solo cancela si verificaste todas las cuentas y confirmas que <strong>no hubo ningún abono</strong> (ni parcial ni excedente) correspondiente a esta reserva.</p>
+                    <p><strong>Solo si no se recibió ningún abono.</strong></p>
                     <label class="d-flex align-items-center gap-2">
                       <input class="form-check-input" type="checkbox" formControlName="confirmarSinAbono">
-                      <span>Confirmo que no se recibió ningún abono para esta reserva.</span>
+                      <span>Confirmo que no hubo ningún abono.</span>
                     </label>
                   </div>
                 }
@@ -266,7 +266,7 @@
 
                     @if (cancelarForm.controls.tipoCancelacion.value === 'CON_DEVOLUCION') {
                       <div class="cancel-warning mb-3">
-                        <p class="mb-0">Usa esta opción si verificaste que ingresó dinero (completo, parcial o excedente) y no se brindará el servicio. Quedará registrada una <strong>devolución pendiente por el monto a devolver</strong> para transferir manualmente fuera del sistema.</p>
+                        <p class="mb-0">Se registrará una <strong>devolución pendiente</strong> por el monto indicado.</p>
                       </div>
                       <div class="mb-3">
                         <label class="form-label" for="can-monto">Monto a devolver (S/) <span>*</span></label>
@@ -274,10 +274,10 @@
                       </div>
                     } @else {
                       <div class="cancel-warning mb-3">
-                        <p><strong>Advertencia obligatoria:</strong> Solo cancela sin devolución si verificaste todas las cuentas y confirmas que <strong>no hubo ningún abono</strong> correspondiente a esta reserva.</p>
+                        <p><strong>Solo si no se recibió ningún abono.</strong></p>
                         <label class="d-flex align-items-center gap-2">
                           <input class="form-check-input" type="checkbox" formControlName="confirmarSinAbono">
-                          <span>Confirmo que no se recibió ningún abono para esta reserva.</span>
+                          <span>Confirmo que no hubo ningún abono.</span>
                         </label>
                       </div>
                     }
@@ -340,7 +340,6 @@
 
             @if (dev.estado === 'PENDIENTE') {
               <div class="refund-pending-box">
-                <p class="mb-2">Realiza la transferencia manualmente fuera del sistema y luego registra aquí los datos y el comprobante.</p>
                 <button class="btn btn-primary" type="button" (click)="abrirModalDevolucion()">
                   <i class="bi bi-upload" aria-hidden="true"></i> Registrar devolución
                 </button>

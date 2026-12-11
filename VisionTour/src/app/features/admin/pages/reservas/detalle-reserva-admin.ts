@@ -152,7 +152,7 @@ export class DetalleReservaAdmin {
         porcentaje: 100,
         montoEstimado: d.precioTotal,
         requiereDevolucion: true,
-        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 100% (S/ ${d.precioTotal.toFixed(2)}). La transferencia se realiza manualmente fuera del sistema.`
+        resumen: `Faltan ${dias} días · Devolución 100%: S/ ${d.precioTotal.toFixed(2)}`
       };
     }
     if (dias >= 3) {
@@ -162,7 +162,7 @@ export class DetalleReservaAdmin {
         porcentaje: 70,
         montoEstimado: monto,
         requiereDevolucion: true,
-        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 70% (S/ ${monto.toFixed(2)} · 30% de penalidad). La transferencia se realiza manualmente fuera del sistema.`
+        resumen: `Faltan ${dias} días · Devolución 70%: S/ ${monto.toFixed(2)}`
       };
     }
     return {
@@ -170,7 +170,7 @@ export class DetalleReservaAdmin {
       porcentaje: 0,
       montoEstimado: 0,
       requiereDevolucion: false,
-      resumen: `Falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'} para la salida (< 3 días): la reserva se cancelará sin devolución de dinero (S/ 0.00).`
+      resumen: `Falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'} · Sin devolución`
     };
   });
 
@@ -436,7 +436,7 @@ export class DetalleReservaAdmin {
         return;
       }
     } else if (!valores.confirmarSinAbono) {
-      this.errorAccion.set('Debes confirmar explícitamente que verificaste los movimientos y no hubo ningún abono.');
+      this.errorAccion.set('Marca la confirmación de que no hubo abono.');
       return;
     }
 
@@ -491,15 +491,15 @@ export class DetalleReservaAdmin {
         return;
       }
     } else if (esRetenida && valores.tipoCancelacion === 'SIN_DEVOLUCION' && !valores.confirmarSinAbono) {
-      this.errorAccion.set('Debes confirmar que verificaste las cuentas y no ingresó ningún abono.');
+      this.errorAccion.set('Marca la confirmación de que no hubo abono.');
       return;
     }
 
     const textoConfirmacion = esRetenida
       ? valores.tipoCancelacion === 'CON_DEVOLUCION'
-        ? `Se cancelará la reserva #${d.id} y quedará pendiente una devolución por S/ ${Number(valores.montoDevolucion).toFixed(2)} para transferir manualmente.`
-        : `Se cancelará la reserva #${d.id} sin devolución porque no se verificó ningún abono.`
-      : this.politicaCancelacionConfirmada()?.resumen ?? `Se cancelará definitivamente la reserva #${d.id}.`;
+        ? `Devolución pendiente: S/ ${Number(valores.montoDevolucion).toFixed(2)}`
+        : `Reserva #${d.id} · Cancelación sin abono.`
+      : this.politicaCancelacionConfirmada()?.resumen ?? `Reserva #${d.id}`;
 
     const confirmado = await this.alertas.confirmar(
       `¿Cancelar la reserva #${d.id}?`,
@@ -525,8 +525,8 @@ export class DetalleReservaAdmin {
         }));
         this.mensajeAccion.set(
           res.requiereDevolucion && res.montoDevuelto !== null
-            ? `Reserva cancelada. Quedó registrada una devolución pendiente por S/ ${res.montoDevuelto.toFixed(2)} (${res.porcentajeAplicado}%) para transferir manualmente.`
-            : 'Reserva cancelada sin devolución (S/ 0.00).'
+            ? `Reserva cancelada · Devolución pendiente: S/ ${res.montoDevuelto.toFixed(2)}`
+            : 'Reserva cancelada · Sin devolución.'
         );
       }
       this.cargar();
@@ -626,7 +626,7 @@ export class DetalleReservaAdmin {
 
     const confirmado = await this.alertas.confirmar(
       `¿Registrar devolución de la reserva #${d.id}?`,
-      `Se marcará como completada la devolución por S/ ${dev.montoDevuelto.toFixed(2)} (${this.etiquetasMetodo[valores.metodoDevolucion]}, Ref. ${referencia}) y el comprobante quedará visible para el cliente.`,
+      `S/ ${dev.montoDevuelto.toFixed(2)} · ${this.etiquetasMetodo[valores.metodoDevolucion]} · Ref. ${referencia}`,
       'Sí, registrar devolución'
     );
     if (!confirmado) return;

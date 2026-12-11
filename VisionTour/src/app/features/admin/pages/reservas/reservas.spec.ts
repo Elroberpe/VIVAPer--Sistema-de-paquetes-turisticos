@@ -168,7 +168,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
 
     pagina.resolverForm.patchValue({ decision: 'CANCELAR_SIN_ABONO', motivo: 'Sin abono en cuenta', confirmarSinAbono: false });
     await pagina.ejecutarResolver();
-    expect(pagina.errorAccion()).toContain('Debes confirmar explícitamente');
+    expect(pagina.errorAccion()).toContain('confirmación');
     http.expectNone('/api/reservas/51/resolver');
 
     pagina.resolverForm.controls.confirmarSinAbono.setValue(true);
@@ -326,7 +326,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     await ejecucion;
 
     expect(pagina.mensajeAccion()).toContain('800.00');
-    expect(pagina.mensajeAccion()).toContain('transferir manualmente');
+    expect(pagina.mensajeAccion()).toContain('Devolución pendiente');
     http.expectOne('/api/reservas/51').flush({ ...detalleConfirmada, estadoReserva: 'CANCELADA', resultadoCierre: 'CON_DEVOLUCION' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
   });
