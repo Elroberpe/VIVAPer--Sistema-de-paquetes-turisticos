@@ -175,7 +175,7 @@ export class DetalleReservaAdmin {
   readonly cancelarForm = this.fb.group({
     tipoCancelacion: ['CON_DEVOLUCION' as TipoCancelacionRetenida, Validators.required],
     motivo: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]],
-    montoRecibido: [0, [Validators.min(0.01)]],
+    montoDevolucion: [0, [Validators.min(0.01)]],
     confirmarSinAbono: [false]
   });
 
@@ -416,10 +416,10 @@ export class DetalleReservaAdmin {
 
     // Validaciones previas específicas para reserva retenida según el selector de 2 opciones.
     if (esRetenida && valores.tipoCancelacion === 'CON_DEVOLUCION') {
-      const monto = Number(valores.montoRecibido);
+      const monto = Number(valores.montoDevolucion);
       const montoRedondeado = Math.round(monto * 100) / 100;
       if (!Number.isFinite(monto) || monto <= 0 || Math.abs(monto - montoRedondeado) > 0.0001) {
-        this.errorAccion.set('Ingresa un monto real recibido válido mayor a 0 (máximo 2 decimales).');
+        this.errorAccion.set('Ingresa un monto a devolver válido mayor a 0 (máximo 2 decimales).');
         return;
       }
     } else if (esRetenida && valores.tipoCancelacion === 'SIN_DEVOLUCION' && !valores.confirmarSinAbono) {
@@ -429,7 +429,7 @@ export class DetalleReservaAdmin {
 
     const textoConfirmacion = esRetenida
       ? valores.tipoCancelacion === 'CON_DEVOLUCION'
-        ? `Se cancelará la reserva #${d.id} y quedará pendiente una devolución por S/ ${Number(valores.montoRecibido).toFixed(2)} para transferir manualmente.`
+        ? `Se cancelará la reserva #${d.id} y quedará pendiente una devolución por S/ ${Number(valores.montoDevolucion).toFixed(2)} para transferir manualmente.`
         : `Se cancelará la reserva #${d.id} sin devolución porque no se verificó ningún abono.`
       : this.politicaCancelacionConfirmada()?.resumen ?? `Se cancelará definitivamente la reserva #${d.id}.`;
 
@@ -453,7 +453,7 @@ export class DetalleReservaAdmin {
       } else {
         const res = await firstValueFrom(this.reservasRepo.cancelar(d.id, {
           motivo,
-          montoRecibido: esRetenida ? Number(Number(valores.montoRecibido).toFixed(2)) : null
+          montoDevolucion: esRetenida ? Number(Number(valores.montoDevolucion).toFixed(2)) : null
         }));
         this.mensajeAccion.set(
           res.requiereDevolucion && res.montoDevuelto !== null
@@ -496,7 +496,7 @@ export class DetalleReservaAdmin {
     this.cancelarForm.reset({
       tipoCancelacion: 'CON_DEVOLUCION',
       motivo: '',
-      montoRecibido: d.precioTotal,
+      montoDevolucion: d.precioTotal,
       confirmarSinAbono: false
     });
 

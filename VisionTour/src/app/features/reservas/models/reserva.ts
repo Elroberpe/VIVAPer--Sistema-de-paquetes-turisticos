@@ -44,7 +44,7 @@ export interface RetenerReservaRequest {
 export interface CancelarReservaRequest {
   motivo: string;
   // Obligatorio (> 0) solo en reservas retenidas con abono; omitir en confirmadas.
-  montoRecibido?: number | null;
+  montoDevolucion?: number | null;
 }
 
 export interface CancelacionReservaResponse {

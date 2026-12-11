@@ -313,7 +313,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     await Promise.resolve();
     const req = http.expectOne('/api/reservas/51/cancelar');
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ motivo: 'Cliente desistió por WhatsApp', montoRecibido: null });
+    expect(req.request.body).toEqual({ motivo: 'Cliente desistió por WhatsApp', montoDevolucion: null });
     req.flush({
       reservaId: 51,
       estadoReserva: 'CANCELADA',
@@ -331,7 +331,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
   });
 
-  it('permite elegir en reserva retenida entre cancelar con devolución (montoRecibido) y sin devolución', async () => {
+  it('permite elegir en reserva retenida entre cancelar con devolución (montoDevolucion) y sin devolución', async () => {
     vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockResolvedValue(true);
     const pagina = await abrirDetalle(51);
     const detalleRetenida: ReservaDetalleResponse = {
@@ -350,13 +350,13 @@ describe('Panel Admin — Reservas y Pagos', () => {
     pagina.cancelarForm.patchValue({
       tipoCancelacion: 'CON_DEVOLUCION',
       motivo: 'Abono parcial sin servicio',
-      montoRecibido: 400
+      montoDevolucion: 400
     });
     const ejecucionCon = pagina.ejecutarCancelar();
     await Promise.resolve();
     const reqCon = http.expectOne('/api/reservas/51/cancelar');
     expect(reqCon.request.method).toBe('PATCH');
-    expect(reqCon.request.body).toEqual({ motivo: 'Abono parcial sin servicio', montoRecibido: 400 });
+    expect(reqCon.request.body).toEqual({ motivo: 'Abono parcial sin servicio', montoDevolucion: 400 });
     reqCon.flush({
       reservaId: 51,
       estadoReserva: 'CANCELADA',

@@ -265,11 +265,11 @@
 
                     @if (cancelarForm.controls.tipoCancelacion.value === 'CON_DEVOLUCION') {
                       <div class="cancel-warning mb-3">
-                        <p class="mb-0">Usa esta opción si verificaste que ingresó dinero (completo, parcial o excedente) y no se brindará el servicio. Quedará registrada una <strong>devolución pendiente por el 100% del monto recibido</strong> para transferir manualmente fuera del sistema.</p>
+                        <p class="mb-0">Usa esta opción si verificaste que ingresó dinero (completo, parcial o excedente) y no se brindará el servicio. Quedará registrada una <strong>devolución pendiente por el monto a devolver</strong> para transferir manualmente fuera del sistema.</p>
                       </div>
                       <div class="mb-3">
-                        <label class="form-label" for="can-monto">Monto real recibido (S/) <span>*</span></label>
-                        <input class="form-control" id="can-monto" type="number" step="0.01" min="0.01" formControlName="montoRecibido">
+                        <label class="form-label" for="can-monto">Monto a devolver (S/) <span>*</span></label>
+                        <input class="form-control" id="can-monto" type="number" step="0.01" min="0.01" formControlName="montoDevolucion">
                       </div>
                     } @else {
                       <div class="cancel-warning mb-3">
