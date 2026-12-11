@@ -6,6 +6,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { AuthSessionService } from '../../../../core/auth/auth-session.service';
+import { AlertasService } from '../../../../core/services/alertas.service';
 import { mensajeErrorApi } from '../../../../core/http/api-error';
 import { ReservasRepository } from '../../../reservas/data-access/reservas.repository';
 import { PagosRepository } from '../../../reservas/data-access/pagos.repository';
@@ -21,7 +22,22 @@ import {
   claseEstadoPago
 } from '../../../reservas/models/reserva-presentacion';
 
-type PestanaAccion = 'aprobar' | 'observar' | 'retener' | 'resolver';
+type PestanaAccion = 'aprobar' | 'observar' | 'retener' | 'resolver' | 'cancelar';
+type TipoCancelacionRetenida = 'CON_DEVOLUCION' | 'SIN_DEVOLUCION';
+
+// Calcula los días calendario entre hoy en hora de Lima y una fecha ISO (YYYY-MM-DD).
+function calcularDiasHastaSalidaLima(fechaSalida: string): number {
+  const hoyIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+  const inicioHoy = Date.parse(`${hoyIso}T00:00:00Z`);
+  const inicioSalida = Date.parse(`${fechaSalida}T00:00:00Z`);
+  if (!Number.isFinite(inicioHoy) || !Number.isFinite(inicioSalida)) return 0;
+  return Math.round((inicioSalida - inicioHoy) / 86_400_000);
+}
 
 /**
  * Página administrativa de detalle de reserva y gestión de pagos (/admin/reservas/:id).
@@ -39,6 +55,7 @@ export class DetalleReservaAdmin {
   private readonly pagosRepo = inject(PagosRepository);
   private readonly usuariosRepo = inject(UsuariosRepository);
   private readonly auth = inject(AuthSessionService);
+  private readonly alertas = inject(AlertasService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
 
@@ -90,6 +107,46 @@ export class DetalleReservaAdmin {
     const d = this.detalle();
     return !!d && (d.estadoReserva === 'PENDIENTE' || d.estadoReserva === 'OBSERVADA') && d.requiereRevisionManual;
   });
+  readonly puedeCancelarConfirmada = computed(() => {
+    const d = this.detalle();
+    return !!d && d.estadoReserva === 'CONFIRMADA' && calcularDiasHastaSalidaLima(d.fechaSalida) > 0;
+  });
+  readonly puedeCancelarRetenida = computed(() => this.puedeResolver());
+  readonly puedeCancelar = computed(() => this.puedeCancelarConfirmada() || this.puedeCancelarRetenida());
+
+  // Vista informativa de la política para reservas confirmadas (el cálculo oficial lo aplica el backend).
+  readonly politicaCancelacionConfirmada = computed(() => {
+    const d = this.detalle();
+    if (!d || d.estadoReserva !== 'CONFIRMADA') return null;
+    const dias = calcularDiasHastaSalidaLima(d.fechaSalida);
+    if (dias <= 0) return null;
+    if (dias >= 7) {
+      return {
+        dias,
+        porcentaje: 100,
+        montoEstimado: d.precioTotal,
+        requiereDevolucion: true,
+        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 100% (S/ ${d.precioTotal.toFixed(2)}). La transferencia se realiza manualmente fuera del sistema.`
+      };
+    }
+    if (dias >= 3) {
+      const monto = Math.round(d.precioTotal * 70) / 100;
+      return {
+        dias,
+        porcentaje: 70,
+        montoEstimado: monto,
+        requiereDevolucion: true,
+        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 70% (S/ ${monto.toFixed(2)} · 30% de penalidad). La transferencia se realiza manualmente fuera del sistema.`
+      };
+    }
+    return {
+      dias,
+      porcentaje: 0,
+      montoEstimado: 0,
+      requiereDevolucion: false,
+      resumen: `Falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'} para la salida (< 3 días): la reserva se cancelará sin devolución de dinero (S/ 0.00).`
+    };
+  });
 
   readonly aprobarForm = this.fb.group({
     cuentaReceptora: ['BCP_01' as CuentaReceptora, Validators.required],
@@ -112,6 +169,13 @@ export class DetalleReservaAdmin {
     cuentaReceptora: ['BCP_01' as CuentaReceptora, Validators.required],
     referenciaOperacion: ['', [Validators.maxLength(100)]],
     importeVerificado: [0, [Validators.min(0.01)]],
+    confirmarSinAbono: [false]
+  });
+
+  readonly cancelarForm = this.fb.group({
+    tipoCancelacion: ['CON_DEVOLUCION' as TipoCancelacionRetenida, Validators.required],
+    motivo: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]],
+    montoDevolucion: [0, [Validators.min(0.01)]],
     confirmarSinAbono: [false]
   });
 
@@ -338,6 +402,73 @@ export class DetalleReservaAdmin {
     }
   }
 
+  async ejecutarCancelar() {
+    const d = this.detalle();
+    if (!d || !this.puedeCancelar() || this.procesando()) return;
+    this.errorAccion.set('');
+
+    const valores = this.cancelarForm.getRawValue();
+    this.cancelarForm.controls.motivo.markAsTouched();
+    if (this.cancelarForm.controls.motivo.invalid) return;
+
+    const motivo = valores.motivo.trim();
+    const esRetenida = this.puedeCancelarRetenida();
+
+    // Validaciones previas específicas para reserva retenida según el selector de 2 opciones.
+    if (esRetenida && valores.tipoCancelacion === 'CON_DEVOLUCION') {
+      const monto = Number(valores.montoDevolucion);
+      const montoRedondeado = Math.round(monto * 100) / 100;
+      if (!Number.isFinite(monto) || monto <= 0 || Math.abs(monto - montoRedondeado) > 0.0001) {
+        this.errorAccion.set('Ingresa un monto a devolver válido mayor a 0 (máximo 2 decimales).');
+        return;
+      }
+    } else if (esRetenida && valores.tipoCancelacion === 'SIN_DEVOLUCION' && !valores.confirmarSinAbono) {
+      this.errorAccion.set('Debes confirmar que verificaste las cuentas y no ingresó ningún abono.');
+      return;
+    }
+
+    const textoConfirmacion = esRetenida
+      ? valores.tipoCancelacion === 'CON_DEVOLUCION'
+        ? `Se cancelará la reserva #${d.id} y quedará pendiente una devolución por S/ ${Number(valores.montoDevolucion).toFixed(2)} para transferir manualmente.`
+        : `Se cancelará la reserva #${d.id} sin devolución porque no se verificó ningún abono.`
+      : this.politicaCancelacionConfirmada()?.resumen ?? `Se cancelará definitivamente la reserva #${d.id}.`;
+
+    const confirmado = await this.alertas.confirmar(
+      `¿Cancelar la reserva #${d.id}?`,
+      textoConfirmacion,
+      'Sí, cancelar reserva'
+    );
+    if (!confirmado) return;
+
+    this.procesando.set(true);
+    try {
+      if (esRetenida && valores.tipoCancelacion === 'SIN_DEVOLUCION') {
+        await firstValueFrom(this.pagosRepo.resolver(d.id, {
+          decision: 'CANCELAR_SIN_ABONO',
+          numeroVersion: d.numeroVersion,
+          motivo,
+          movimiento: null
+        }));
+        this.mensajeAccion.set('Reserva cancelada sin devolución (sin abono verificado).');
+      } else {
+        const res = await firstValueFrom(this.reservasRepo.cancelar(d.id, {
+          motivo,
+          montoDevolucion: esRetenida ? Number(Number(valores.montoDevolucion).toFixed(2)) : null
+        }));
+        this.mensajeAccion.set(
+          res.requiereDevolucion && res.montoDevuelto !== null
+            ? `Reserva cancelada. Quedó registrada una devolución pendiente por S/ ${res.montoDevuelto.toFixed(2)} (${res.porcentajeAplicado}%) para transferir manualmente.`
+            : 'Reserva cancelada sin devolución (S/ 0.00).'
+        );
+      }
+      this.cargar();
+    } catch (err) {
+      this.errorAccion.set(mensajeErrorApi(err, 'No pudimos cancelar la reserva.'));
+    } finally {
+      this.procesando.set(false);
+    }
+  }
+
   private limpiarEstadoParaCarga() {
     this.limpiarCliente();
     this.limpiarComprobante();
@@ -360,6 +491,12 @@ export class DetalleReservaAdmin {
       cuentaReceptora: 'BCP_01',
       referenciaOperacion: '',
       importeVerificado: d.precioTotal,
+      confirmarSinAbono: false
+    });
+    this.cancelarForm.reset({
+      tipoCancelacion: 'CON_DEVOLUCION',
+      motivo: '',
+      montoDevolucion: d.precioTotal,
       confirmarSinAbono: false
     });
 

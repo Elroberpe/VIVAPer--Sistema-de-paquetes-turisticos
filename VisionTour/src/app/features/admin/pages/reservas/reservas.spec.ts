@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { appConfig } from '../../../../app.config';
 import { AuthSessionService } from '../../../../core/auth/auth-session.service';
+import { AlertasService } from '../../../../core/services/alertas.service';
 import { AuthRepository } from '../../../auth/data-access/auth.repository';
 import { SesionAdmin } from '../../../auth/models/sesion';
 import { ReservaDetalleResponse, ReservasPaginaResponse } from '../../../reservas/models/reserva';
@@ -288,5 +289,103 @@ describe('Panel Admin — Reservas y Pagos', () => {
     const vistaDom = harness.routeNativeElement!;
     expect(vistaDom.querySelector('.customer-details')?.textContent).toContain('Ana Viajera');
     expect(vistaDom.querySelector('.customer-details')?.textContent).not.toContain('Luis Viajero');
+  });
+
+  it('cancela una reserva confirmada futura enviando PATCH /cancelar y muestra aviso de devolución manual', async () => {
+    vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockResolvedValue(true);
+    const pagina = await abrirDetalle(51);
+    const detalleConfirmada: ReservaDetalleResponse = {
+      ...detallePendiente,
+      estadoReserva: 'CONFIRMADA',
+      estadoPago: 'APROBADO',
+      fechaSalida: '2027-06-20'
+    };
+    http.expectOne('/api/reservas/51').flush(detalleConfirmada);
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+
+    expect(pagina.puedeCancelarConfirmada()).toBe(true);
+    pagina.seleccionarAccion('cancelar');
+    pagina.cancelarForm.patchValue({ motivo: 'Cliente desistió por WhatsApp' });
+
+    const ejecucion = pagina.ejecutarCancelar();
+    await Promise.resolve();
+    const req = http.expectOne('/api/reservas/51/cancelar');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ motivo: 'Cliente desistió por WhatsApp', montoDevolucion: null });
+    req.flush({
+      reservaId: 51,
+      estadoReserva: 'CANCELADA',
+      estadoPago: 'APROBADO',
+      resultadoCierre: 'CON_DEVOLUCION',
+      requiereDevolucion: true,
+      porcentajeAplicado: 100,
+      montoDevuelto: 800
+    });
+    await ejecucion;
+
+    expect(pagina.mensajeAccion()).toContain('800.00');
+    expect(pagina.mensajeAccion()).toContain('transferir manualmente');
+    http.expectOne('/api/reservas/51').flush({ ...detalleConfirmada, estadoReserva: 'CANCELADA', resultadoCierre: 'CON_DEVOLUCION' });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+  });
+
+  it('permite elegir en reserva retenida entre cancelar con devolución (montoDevolucion) y sin devolución', async () => {
+    vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockResolvedValue(true);
+    const pagina = await abrirDetalle(51);
+    const detalleRetenida: ReservaDetalleResponse = {
+      ...detallePendiente,
+      estadoReserva: 'OBSERVADA',
+      estadoPago: 'RECHAZADO',
+      requiereRevisionManual: true
+    };
+    http.expectOne('/api/reservas/51').flush(detalleRetenida);
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+
+    // Opción 1: cancelar con devolución (abono parcial S/ 400)
+    pagina.seleccionarAccion('cancelar');
+    pagina.cancelarForm.patchValue({
+      tipoCancelacion: 'CON_DEVOLUCION',
+      motivo: 'Abono parcial sin servicio',
+      montoDevolucion: 400
+    });
+    const ejecucionCon = pagina.ejecutarCancelar();
+    await Promise.resolve();
+    const reqCon = http.expectOne('/api/reservas/51/cancelar');
+    expect(reqCon.request.method).toBe('PATCH');
+    expect(reqCon.request.body).toEqual({ motivo: 'Abono parcial sin servicio', montoDevolucion: 400 });
+    reqCon.flush({
+      reservaId: 51,
+      estadoReserva: 'CANCELADA',
+      estadoPago: 'RECHAZADO',
+      resultadoCierre: 'CON_DEVOLUCION',
+      requiereDevolucion: true,
+      porcentajeAplicado: 100,
+      montoDevuelto: 400
+    });
+    await ejecucionCon;
+    http.expectOne('/api/reservas/51').flush(detalleRetenida);
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+
+    // Opción 2: cancelar sin devolución (delega a /resolver con CANCELAR_SIN_ABONO)
+    pagina.seleccionarAccion('cancelar');
+    pagina.cancelarForm.patchValue({
+      tipoCancelacion: 'SIN_DEVOLUCION',
+      motivo: 'Sin abono en cuentas',
+      confirmarSinAbono: true
+    });
+    const ejecucionSin = pagina.ejecutarCancelar();
+    await Promise.resolve();
+    const reqSin = http.expectOne('/api/reservas/51/resolver');
+    expect(reqSin.request.method).toBe('PATCH');
+    expect(reqSin.request.body.decision).toBe('CANCELAR_SIN_ABONO');
+    reqSin.flush({});
+    await ejecucionSin;
+    http.expectOne('/api/reservas/51').flush({ ...detalleRetenida, estadoReserva: 'CANCELADA', resultadoCierre: 'SIN_ABONO' });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
   });
 });

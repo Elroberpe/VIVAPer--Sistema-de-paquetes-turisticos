@@ -56,7 +56,9 @@ export const ETIQUETAS_ACCION_RESERVA: Record<AccionReserva, string> = {
 
 export const ETIQUETAS_RESULTADO_CIERRE: Record<ResultadoCierre, string> = {
   SIN_ABONO: 'Cancelada sin abono verificado',
-  CORRECCION_VENCIDA: 'Plazo de corrección vencido'
+  CORRECCION_VENCIDA: 'Plazo de corrección vencido',
+  CON_DEVOLUCION: 'Cancelada (con devolución)',
+  SIN_DEVOLUCION: 'Cancelada (sin devolución)'
 };
 
 export function claseEstadoReserva(estado: EstadoReserva): string {

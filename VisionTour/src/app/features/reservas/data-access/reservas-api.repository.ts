@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
+  CancelacionReservaResponse,
+  CancelarReservaRequest,
   CrearReservaRequest,
   EstadoReserva,
   ReservaDetalleResponse,
@@ -39,5 +41,9 @@ export class ReservasApiRepository extends ReservasRepository {
 
   override retener(id: number, motivo: string) {
     return this.http.patch<ReservaDetalleResponse>(`${this.url}/${id}/retener`, { motivo });
+  }
+
+  override cancelar(id: number, datos: CancelarReservaRequest) {
+    return this.http.patch<CancelacionReservaResponse>(`${this.url}/${id}/cancelar`, datos);
   }
 }

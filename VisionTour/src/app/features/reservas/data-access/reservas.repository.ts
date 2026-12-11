@@ -1,5 +1,7 @@
 import { Observable } from 'rxjs';
 import {
+  CancelacionReservaResponse,
+  CancelarReservaRequest,
   CrearReservaRequest,
   EstadoReserva,
   ReservaDetalleResponse,
@@ -13,4 +15,5 @@ export abstract class ReservasRepository {
   abstract listarReservasAdmin(estado?: EstadoReserva, page?: number, size?: number): Observable<ReservasPaginaResponse>;
   abstract obtenerDetalle(id: number): Observable<ReservaDetalleResponse>;
   abstract retener(id: number, motivo: string): Observable<ReservaDetalleResponse>;
+  abstract cancelar(id: number, datos: CancelarReservaRequest): Observable<CancelacionReservaResponse>;
 }
