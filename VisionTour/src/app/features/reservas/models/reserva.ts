@@ -14,7 +14,11 @@ export type AccionReserva =
   | 'CANCELACION'
   | 'VENCIMIENTO';
 
-export type ResultadoCierre = 'SIN_ABONO' | 'CORRECCION_VENCIDA';
+export type ResultadoCierre =
+  | 'SIN_ABONO'
+  | 'CORRECCION_VENCIDA'
+  | 'CON_DEVOLUCION'
+  | 'SIN_DEVOLUCION';
 
 export type MetodoPago = 'YAPE' | 'PLIN' | 'TRANSFERENCIA';
 
@@ -35,6 +39,22 @@ export interface CrearReservaRequest {
 
 export interface RetenerReservaRequest {
   motivo: string;
+}
+
+export interface CancelarReservaRequest {
+  motivo: string;
+  // Obligatorio (> 0) solo en reservas retenidas con abono; omitir en confirmadas.
+  montoRecibido?: number | null;
+}
+
+export interface CancelacionReservaResponse {
+  reservaId: number;
+  estadoReserva: EstadoReserva;
+  estadoPago: EstadoPago;
+  resultadoCierre: ResultadoCierre;
+  requiereDevolucion: boolean;
+  porcentajeAplicado: number;
+  montoDevuelto: number | null;
 }
 
 export interface MovimientoVerificadoRequest {
