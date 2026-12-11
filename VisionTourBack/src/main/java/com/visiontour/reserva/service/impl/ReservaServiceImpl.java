@@ -10,10 +10,12 @@ import com.visiontour.paquete.enums.EstadoPaquete;
 import com.visiontour.paquete.enums.EstadoSalida;
 import com.visiontour.paquete.repository.PaqueteRepository;
 import com.visiontour.paquete.repository.SalidaProgramadaRepository;
+import com.visiontour.reserva.dto.ResultadoCancelacion;
 import com.visiontour.reserva.entity.Reserva;
 import com.visiontour.reserva.entity.ReservaDecision;
 import com.visiontour.reserva.enums.AccionReserva;
 import com.visiontour.reserva.enums.EstadoReserva;
+import com.visiontour.reserva.enums.ResultadoCierre;
 import com.visiontour.reserva.repository.ReservaDecisionRepository;
 import com.visiontour.reserva.repository.ReservaRepository;
 import com.visiontour.reserva.service.DisponibilidadSalidaService;
@@ -39,6 +41,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReservaServiceImpl implements ReservaService {
 
     private static final BigDecimal MAX_PRECIO_TOTAL = new BigDecimal("9999999999.99");
+    // Política Opción B: entre 3 y 6 días antes de la salida se devuelve el 70% del total.
+    private static final BigDecimal PORCENTAJE_DEVOLUCION_PARCIAL = new BigDecimal("0.70");
+    private static final long DIAS_DEVOLUCION_TOTAL = 7L;
+    private static final long DIAS_DEVOLUCION_PARCIAL = 3L;
 
     private final ReservaRepository reservaRepository;
     private final ReservaDecisionRepository reservaDecisionRepository;
@@ -344,6 +350,85 @@ public class ReservaServiceImpl implements ReservaService {
         r.setRequiereRevisionManual(false);
         reservaRepository.save(r);
         registrarDecision(r, adminId, AccionReserva.CANCELACION, motivo.trim(), ahora);
+    }
+
+    @Override
+    public ResultadoCancelacion cancelarReserva(Reserva r, Long adminId, String motivo,
+                                                BigDecimal montoRecibido, LocalDateTime ahora) {
+        Objects.requireNonNull(r, "La reserva es obligatoria.");
+        Objects.requireNonNull(ahora, "La fecha y hora actual es obligatoria.");
+
+        if (motivo == null || motivo.isBlank() || motivo.trim().length() > 500) {
+            throw new SolicitudInvalidaException(
+                    "El motivo de cancelación es obligatorio y no debe superar los 500 caracteres.");
+        }
+
+        ResultadoCancelacion resultado;
+        if (r.getEstado() == EstadoReserva.CONFIRMADA) {
+            if (montoRecibido != null) {
+                throw new SolicitudInvalidaException(
+                        "No se debe enviar montoRecibido al cancelar una reserva confirmada.");
+            }
+            long diasAnticipacion = ChronoUnit.DAYS.between(
+                    ahora.toLocalDate(), r.getSalida().getFechaSalida());
+            // Una reserva confirmada no puede cancelarse el mismo día del viaje ni después.
+            if (diasAnticipacion <= 0) {
+                throw new ConflictoNegocioException(
+                        "SALIDA_YA_INICIADA",
+                        "No se puede cancelar una reserva confirmada cuya fecha de salida ya llegó o pasó.");
+            }
+
+            if (diasAnticipacion >= DIAS_DEVOLUCION_TOTAL) {
+                resultado = new ResultadoCancelacion(
+                        ResultadoCierre.CON_DEVOLUCION, true, 100, r.getPrecioTotal(), false);
+            } else if (diasAnticipacion >= DIAS_DEVOLUCION_PARCIAL) {
+                BigDecimal montoParcial = r.getPrecioTotal()
+                        .multiply(PORCENTAJE_DEVOLUCION_PARCIAL)
+                        .setScale(2, RoundingMode.HALF_UP);
+                resultado = new ResultadoCancelacion(
+                        ResultadoCierre.CON_DEVOLUCION, true, 70, montoParcial, false);
+            } else {
+                // Entre 1 y 2 días antes: se cancela la reserva pero sin devolución de dinero.
+                resultado = new ResultadoCancelacion(
+                        ResultadoCierre.SIN_DEVOLUCION, false, 0, null, false);
+            }
+        } else if (estaAbierta(r)) {
+            if (!tieneRetencionEfectiva(r, ahora)) {
+                throw new ConflictoNegocioException(
+                        "CANCELACION_NO_ELEGIBLE",
+                        "Solo se puede cancelar una reserva confirmada o con retención efectiva.");
+            }
+            BigDecimal montoValidado = validarMontoRecibidoRetenida(montoRecibido);
+            resultado = new ResultadoCancelacion(
+                    ResultadoCierre.CON_DEVOLUCION, true, 100, montoValidado, true);
+        } else {
+            throw new ConflictoNegocioException(
+                    "CANCELACION_NO_ELEGIBLE",
+                    "La reserva no se encuentra en un estado elegible para cancelar.");
+        }
+
+        // Liberamos cupos cambiando a CANCELADA y limpiando cualquier retención o plazo pendiente.
+        r.setEstado(EstadoReserva.CANCELADA);
+        r.setFechaVencimientoCorreccion(null);
+        r.setRequiereRevisionManual(false);
+        reservaRepository.save(r);
+        registrarDecision(r, adminId, AccionReserva.CANCELACION, motivo.trim(), ahora);
+
+        return resultado;
+    }
+
+    private BigDecimal validarMontoRecibidoRetenida(BigDecimal montoRecibido) {
+        if (montoRecibido == null || montoRecibido.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new SolicitudInvalidaException(
+                    "El monto recibido es obligatorio y debe ser mayor a 0 para cancelar una reserva retenida con abono.");
+        }
+        if (montoRecibido.stripTrailingZeros().scale() > 2) {
+            throw new SolicitudInvalidaException("El monto recibido no debe tener más de 2 decimales.");
+        }
+        if (montoRecibido.compareTo(MAX_PRECIO_TOTAL) > 0) {
+            throw new SolicitudInvalidaException("El monto recibido excede el máximo permitido.");
+        }
+        return montoRecibido.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     @Override

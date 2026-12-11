@@ -1,11 +1,12 @@
 package com.visiontour.reserva.service;
 
+import com.visiontour.reserva.dto.ResultadoCancelacion;
 import com.visiontour.reserva.entity.Reserva;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Contrato Java del módulo de Reservas (11 métodos) consumido por el coordinador, consultas y scheduler.
+ * Contrato Java del módulo de Reservas consumido por el coordinador, consultas y scheduler.
  */
 public interface ReservaService {
 
@@ -31,6 +32,9 @@ public interface ReservaService {
     void retenerReserva(Reserva r, Long actorId, String motivo, LocalDateTime ahora);
 
     void cancelarSinAbono(Reserva r, Long adminId, String motivo, LocalDateTime ahora);
+
+    ResultadoCancelacion cancelarReserva(Reserva r, Long adminId, String motivo,
+                                         BigDecimal montoRecibido, LocalDateTime ahora);
 
     // Scheduler y consultas
     void procesarLimites(Long reservaId);

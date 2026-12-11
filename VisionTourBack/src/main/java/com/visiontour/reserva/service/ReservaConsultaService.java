@@ -23,6 +23,7 @@ import com.visiontour.reserva.entity.ReservaDecision;
 import com.visiontour.reserva.enums.AccionReserva;
 import com.visiontour.reserva.enums.EstadoReserva;
 import com.visiontour.reserva.enums.ResultadoCierre;
+import com.visiontour.reserva.port.DevolucionAperturaPort;
 import com.visiontour.reserva.repository.ReservaDecisionRepository;
 import com.visiontour.reserva.repository.ReservaRepository;
 import java.time.Clock;
@@ -34,6 +35,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -56,7 +59,9 @@ public class ReservaConsultaService {
     private final PaqueteServicioRepository paqueteServicioRepository;
     private final ItinerarioRepository itinerarioRepository;
     private final Clock clock;
+    private final Optional<DevolucionAperturaPort> devolucionAperturaPort;
 
+    // Constructor compatible con pruebas existentes del Sprint 2 sin puerto de devoluciones.
     public ReservaConsultaService(
             ReservaService reservaService,
             PagoService pagoService,
@@ -65,6 +70,20 @@ public class ReservaConsultaService {
             PaqueteServicioRepository paqueteServicioRepository,
             ItinerarioRepository itinerarioRepository,
             Clock clock) {
+        this(reservaService, pagoService, reservaRepository, reservaDecisionRepository,
+                paqueteServicioRepository, itinerarioRepository, clock, Optional.empty());
+    }
+
+    @Autowired
+    public ReservaConsultaService(
+            ReservaService reservaService,
+            PagoService pagoService,
+            ReservaRepository reservaRepository,
+            ReservaDecisionRepository reservaDecisionRepository,
+            PaqueteServicioRepository paqueteServicioRepository,
+            ItinerarioRepository itinerarioRepository,
+            Clock clock,
+            Optional<DevolucionAperturaPort> devolucionAperturaPort) {
         this.reservaService = reservaService;
         this.pagoService = pagoService;
         this.reservaRepository = reservaRepository;
@@ -72,6 +91,7 @@ public class ReservaConsultaService {
         this.paqueteServicioRepository = paqueteServicioRepository;
         this.itinerarioRepository = itinerarioRepository;
         this.clock = clock;
+        this.devolucionAperturaPort = devolucionAperturaPort == null ? Optional.empty() : devolucionAperturaPort;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -121,10 +141,12 @@ public class ReservaConsultaService {
         }
 
         IndicadoresReserva indicadores = calcularIndicadores(r, pago, actorId, esAdmin, ahora);
-        String motivoObservacion = r.getEstado() == EstadoReserva.CANCELADA
-                ? MOTIVO_PUBLICO_CANCELADA
-                : pago.motivoObservacion();
-        ResultadoCierre resultadoCierre = resolverResultadoCierre(r.getEstado());
+        ResultadoCierre resultadoCierre = resolverResultadoCierre(r, pago);
+        // Solo mostramos el motivo fijo sin abono cuando la cancelación fue SIN_ABONO.
+        String motivoObservacion = switch (r.getEstado()) {
+            case CANCELADA -> resultadoCierre == ResultadoCierre.SIN_ABONO ? MOTIVO_PUBLICO_CANCELADA : null;
+            default -> pago.motivoObservacion();
+        };
 
         DetalleAdministrativoResponse detalleAdmin = esAdmin
                 ? construirDetalleAdministrativo(r, indicadores.requiereRevisionManual())
@@ -296,10 +318,17 @@ public class ReservaConsultaService {
         return new DetalleAdministrativoResponse(clienteId, motivoRetencion, decisiones, historialPago);
     }
 
-    private ResultadoCierre resolverResultadoCierre(EstadoReserva estado) {
-        return switch (estado) {
-            case CANCELADA -> ResultadoCierre.SIN_ABONO;
+    private ResultadoCierre resolverResultadoCierre(Reserva reserva, PagoResumenResponse pago) {
+        return switch (reserva.getEstado()) {
             case VENCIDA -> ResultadoCierre.CORRECCION_VENCIDA;
+            case CANCELADA -> {
+                if (devolucionAperturaPort.map(port -> port.existeParaReserva(reserva.getId())).orElse(false)) {
+                    yield ResultadoCierre.CON_DEVOLUCION;
+                }
+                yield pago.estadoPago() == EstadoPago.APROBADO
+                        ? ResultadoCierre.SIN_DEVOLUCION
+                        : ResultadoCierre.SIN_ABONO;
+            }
             default -> null;
         };
     }
