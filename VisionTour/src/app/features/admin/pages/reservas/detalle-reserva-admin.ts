@@ -13,6 +13,7 @@ import { ReservasRepository } from '../../../reservas/data-access/reservas.repos
 import { PagosRepository } from '../../../reservas/data-access/pagos.repository';
 import { CuentaReceptora, DecisionResolucion, MetodoPago, ReservaDetalleResponse } from '../../../reservas/models/reserva';
 import { ReservaDetalleContenido } from '../../../reservas/components/reserva-detalle-contenido';
+import { DevolucionDetalleModal } from '../../../reservas/components/devolucion-detalle-modal';
 import { UsuariosRepository } from '../../data-access/usuarios.repository';
 import { UsuarioDetalle } from '../../models/usuario';
 import {
@@ -50,7 +51,7 @@ function calcularDiasHastaSalidaLima(fechaSalida: string): number {
  */
 @Component({
   selector: 'vp-detalle-reserva-admin',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido, DevolucionDetalleModal],
   templateUrl: './detalle-reserva-admin.html',
   styleUrls: ['../gestion.css', './reservas.css']
 })
@@ -68,7 +69,6 @@ export class DetalleReservaAdmin {
 
   private consulta?: Subscription;
   private consultaImagen?: Subscription;
-  private consultaImagenDevolucion?: Subscription;
   private consultaCliente?: Subscription;
   private timerMensaje?: ReturnType<typeof setTimeout>;
   private clienteSolicitadoId?: number;
@@ -104,10 +104,7 @@ export class DetalleReservaAdmin {
   readonly mensajeAccion = signal('');
   readonly errorAccion = signal('');
 
-  // Estado del módulo de devoluciones (#8): visualización de comprobante y modal de registro.
-  readonly comprobanteDevolucionUrl = signal<string | null>(null);
-  readonly cargandoComprobanteDevolucion = signal(false);
-  readonly errorComprobanteDevolucion = signal('');
+  // Estado del modal de registro de devolución (#8).
   readonly modalDevolucionAbierto = signal(false);
   readonly archivoDevolucion = signal<File | null>(null);
   readonly vistaPreviaDevolucionUrl = signal<string | null>(null);
@@ -220,9 +217,7 @@ export class DetalleReservaAdmin {
     this.destroyRef.onDestroy(() => {
       this.consulta?.unsubscribe();
       this.consultaImagen?.unsubscribe();
-      this.consultaImagenDevolucion?.unsubscribe();
       this.limpiarComprobante();
-      this.limpiarComprobanteDevolucion();
       this.limpiarVistaPreviaDevolucion();
       this.limpiarCliente();
       this.limpiarTimerMensaje();
@@ -260,12 +255,6 @@ export class DetalleReservaAdmin {
         this.inicializarFormularios(d);
         this.cargarCliente();
         this.cargarComprobante(d.id, d.numeroVersion);
-        const dev = d.detalleAdministrativo?.devolucionAdmin;
-        if (dev?.estado === 'COMPLETADA' && dev.tieneComprobante) {
-          this.cargarComprobanteDevolucion(d.id);
-        } else {
-          this.limpiarComprobanteDevolucion();
-        }
       },
       error: err => {
         if (err instanceof HttpErrorResponse && err.status === 404) {
@@ -295,27 +284,6 @@ export class DetalleReservaAdmin {
         this.cargandoComprobante.set(false);
       }
     });
-  }
-
-  cargarComprobanteDevolucion(id: number) {
-    this.consultaImagenDevolucion?.unsubscribe();
-    this.cargandoComprobanteDevolucion.set(true);
-    this.errorComprobanteDevolucion.set('');
-    this.consultaImagenDevolucion = this.reservasRepo
-      .obtenerComprobanteDevolucionBlob(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: blob => {
-          this.limpiarComprobanteDevolucion();
-          this.comprobanteDevolucionUrl.set(URL.createObjectURL(blob));
-          this.cargandoComprobanteDevolucion.set(false);
-        },
-        error: () => {
-          this.limpiarComprobanteDevolucion();
-          this.errorComprobanteDevolucion.set('No pudimos cargar la imagen del comprobante de devolución.');
-          this.cargandoComprobanteDevolucion.set(false);
-        }
-      });
   }
 
   cargarCliente(forzar = false) {
@@ -686,7 +654,6 @@ export class DetalleReservaAdmin {
   private limpiarEstadoParaCarga() {
     this.limpiarCliente();
     this.limpiarComprobante();
-    this.limpiarComprobanteDevolucion();
     this.historialAbierto.set(false);
     this.detalle.set(null);
     this.error.set('');
@@ -726,14 +693,6 @@ export class DetalleReservaAdmin {
     if (actual) {
       URL.revokeObjectURL(actual);
       this.comprobanteUrl.set(null);
-    }
-  }
-
-  private limpiarComprobanteDevolucion() {
-    const actual = this.comprobanteDevolucionUrl();
-    if (actual) {
-      URL.revokeObjectURL(actual);
-      this.comprobanteDevolucionUrl.set(null);
     }
   }
 

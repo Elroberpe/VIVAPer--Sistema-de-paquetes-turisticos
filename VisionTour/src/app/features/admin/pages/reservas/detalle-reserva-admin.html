@@ -314,56 +314,24 @@
             }
           </section>
         } @else if (devolucionAdmin(); as dev) {
-          <section class="detail-section refund-section" aria-label="Gestión de devolución">
-            <div class="refund-section-header">
-              <h3><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución</h3>
-              <span class="status-pill" [class]="claseDevolucion(dev.estado)">{{ etiquetasDevolucion[dev.estado] }}</span>
+          <div class="admin-refund-trigger">
+            <div>
+              <div class="admin-refund-heading-row">
+                <span class="admin-refund-title"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución</span>
+                <span class="status-pill" [class]="claseDevolucion(dev.estado)">{{ dev.estado === 'COMPLETADA' ? 'Completada' : 'Pendiente' }}</span>
+              </div>
+              <small>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</small>
             </div>
-
-            <dl class="refund-summary-list">
-              <div><dt>Monto {{ dev.estado === 'COMPLETADA' ? 'devuelto' : 'a devolver' }}:</dt><dd><strong>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
-              <div><dt>Solicitada el:</dt><dd>{{ dev.fechaSolicitud | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-              @if (dev.estado === 'COMPLETADA') {
-                @if (dev.metodoDevolucion) {
-                  <div><dt>Método:</dt><dd>{{ etiquetasMetodo[dev.metodoDevolucion] }}</dd></div>
-                }
-                @if (dev.cuentaOrigen) {
-                  <div><dt>Cuenta origen:</dt><dd>{{ etiquetasCuenta[dev.cuentaOrigen] }}</dd></div>
-                }
-                @if (dev.referenciaOperacion) {
-                  <div><dt>Referencia:</dt><dd>{{ dev.referenciaOperacion }}</dd></div>
-                }
-                @if (dev.destinoDevolucion) {
-                  <div><dt>Destino:</dt><dd>{{ dev.destinoDevolucion }}</dd></div>
-                }
-                @if (dev.fechaDevolucion) {
-                  <div><dt>Fecha de devolución:</dt><dd>{{ dev.fechaDevolucion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-                }
-              }
-            </dl>
-
             @if (dev.estado === 'PENDIENTE') {
-              <button class="btn btn-primary mt-2" type="button" (click)="abrirModalDevolucion()">
+              <button class="btn btn-primary btn-sm" type="button" (click)="abrirModalDevolucion()">
                 <i class="bi bi-upload" aria-hidden="true"></i> Registrar devolución
               </button>
-            } @else if (dev.tieneComprobante) {
-              <div class="refund-receipt-box">
-                <span class="refund-receipt-label">Comprobante de devolución</span>
-                @if (cargandoComprobanteDevolucion()) {
-                  <p class="mt-2 mb-0" role="status">Cargando comprobante…</p>
-                } @else if (errorComprobanteDevolucion()) {
-                  <p class="field-error" role="alert">{{ errorComprobanteDevolucion() }}</p>
-                } @else if (comprobanteDevolucionUrl()) {
-                  <div class="refund-receipt-stage">
-                    <a class="refund-receipt-expand" [href]="comprobanteDevolucionUrl()" target="_blank" rel="noopener" aria-label="Abrir comprobante de devolución en tamaño completo" title="Ampliar comprobante">
-                      <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
-                    </a>
-                    <img class="refund-receipt-preview" [src]="comprobanteDevolucionUrl()" [alt]="'Comprobante de devolución de la reserva #' + d.id">
-                  </div>
-                }
-              </div>
+            } @else {
+              <button class="btn btn-outline-brand btn-sm" type="button" (click)="verDevolucionModal.abrir()">
+                <i class="bi bi-eye" aria-hidden="true"></i> Ver devolución
+              </button>
             }
-          </section>
+          </div>
         } @else {
           <section class="admin-observation-section" aria-label="Observación del administrador">
             <h3><i class="bi bi-chat-left-dots" aria-hidden="true"></i> Observación del administrador</h3>
@@ -451,4 +419,6 @@
       }
     }
   </dialog>
+
+  <vp-devolucion-detalle-modal #verDevolucionModal [reservaId]="detalle()?.id ?? 0" [devolucion]="devolucionAdmin()" [esAdmin]="true" />
 </section>

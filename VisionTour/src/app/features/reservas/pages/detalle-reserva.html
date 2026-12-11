@@ -43,42 +43,18 @@
         }
 
         @if (r.devolucion; as dev) {
-          <section class="client-refund-box" aria-label="Información de devolución">
-            <div class="client-refund-header">
-              <h3><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución realizada</h3>
-              <span class="client-refund-badge">Completada</span>
-            </div>
-            <dl class="client-refund-list">
-              <div><dt>Monto devuelto:</dt><dd><strong>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
-              @if (dev.metodoDevolucion) {
-                <div><dt>Método:</dt><dd>{{ etiquetasMetodo[dev.metodoDevolucion] }}</dd></div>
-              }
-              @if (dev.destinoDevolucion) {
-                <div><dt>Destino:</dt><dd>{{ dev.destinoDevolucion }}</dd></div>
-              }
-              @if (dev.fechaDevolucion) {
-                <div><dt>Fecha de devolución:</dt><dd>{{ dev.fechaDevolucion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-              }
-            </dl>
-
-            @if (dev.tieneComprobante) {
-              <div class="client-refund-receipt">
-                <span class="client-refund-receipt-label">Comprobante de devolución</span>
-                @if (cargandoComprobanteDevolucion()) {
-                  <p class="mt-2 mb-0" role="status">Cargando comprobante…</p>
-                } @else if (errorCargaComprobanteDevolucion()) {
-                  <p class="field-error" role="alert">{{ errorCargaComprobanteDevolucion() }}</p>
-                } @else if (comprobanteDevolucionUrl()) {
-                  <div class="client-refund-stage">
-                    <a class="client-refund-expand" [href]="comprobanteDevolucionUrl()" target="_blank" rel="noopener" aria-label="Abrir comprobante de devolución en tamaño completo" title="Ampliar comprobante">
-                      <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
-                    </a>
-                    <img class="client-refund-preview" [src]="comprobanteDevolucionUrl()" [alt]="'Comprobante de devolución de la reserva #' + r.id">
-                  </div>
-                }
+          <div class="client-refund-trigger">
+            <div>
+              <div class="client-refund-heading-row">
+                <span class="client-refund-title"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución</span>
+                <span class="client-refund-badge">Completada</span>
               </div>
-            }
-          </section>
+              <small>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</small>
+            </div>
+            <button class="btn btn-outline-brand btn-sm" type="button" (click)="verDevolucionModal.abrir()">
+              <i class="bi bi-eye" aria-hidden="true"></i> Ver devolución
+            </button>
+          </div>
         }
 
         @if (r.permiteReenvio) {
@@ -113,5 +89,7 @@
         }
       </div>
     </vp-reserva-detalle-contenido>
+
+    <vp-devolucion-detalle-modal #verDevolucionModal [reservaId]="r.id" [devolucion]="r.devolucion ?? null" />
   }
 </section>
