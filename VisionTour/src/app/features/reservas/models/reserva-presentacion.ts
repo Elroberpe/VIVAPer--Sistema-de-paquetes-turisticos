@@ -2,6 +2,7 @@ import {
   AccionReserva,
   CuentaReceptora,
   EstadoComprobante,
+  EstadoDevolucion,
   EstadoPago,
   EstadoReserva,
   MetodoPago,
@@ -51,7 +52,18 @@ export const ETIQUETAS_ACCION_RESERVA: Record<AccionReserva, string> = {
   RETENCION: 'Retención',
   CONFIRMACION: 'Confirmación',
   CANCELACION: 'Cancelación',
-  VENCIMIENTO: 'Vencimiento'
+  VENCIMIENTO: 'Vencimiento',
+  DEVOLUCION: 'Devolución registrada'
+};
+
+export const ETIQUETAS_ESTADO_DEVOLUCION: Record<EstadoDevolucion, string> = {
+  PENDIENTE: 'Devolución pendiente',
+  COMPLETADA: 'Devolución completada'
+};
+
+export const ETIQUETAS_CUENTA_RECEPTORA: Record<CuentaReceptora, string> = {
+  BCP_01: 'BCP (BCP_01)',
+  INTERBANK_01: 'Interbank (INTERBANK_01)'
 };
 
 export const ETIQUETAS_RESULTADO_CIERRE: Record<ResultadoCierre, string> = {
@@ -78,4 +90,8 @@ export function claseEstadoPago(estado: EstadoPago | EstadoComprobante): string 
     case 'RECHAZADO': return 'badge-danger';
     case 'DEVUELTO': return 'badge-neutral';
   }
+}
+
+export function claseEstadoDevolucion(estado: EstadoDevolucion): string {
+  return estado === 'COMPLETADA' ? 'badge-success' : 'badge-warning';
 }
