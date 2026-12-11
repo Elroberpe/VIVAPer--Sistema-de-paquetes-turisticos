@@ -1,5 +1,5 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -8,17 +8,22 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { AuthSessionService } from '../../../../core/auth/auth-session.service';
 import { AlertasService } from '../../../../core/services/alertas.service';
 import { mensajeErrorApi } from '../../../../core/http/api-error';
+import { validarArchivoImagen } from '../../../../shared/validators/imagen-archivo';
 import { ReservasRepository } from '../../../reservas/data-access/reservas.repository';
 import { PagosRepository } from '../../../reservas/data-access/pagos.repository';
-import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../../reservas/models/reserva';
+import { CuentaReceptora, DecisionResolucion, MetodoPago, ReservaDetalleResponse } from '../../../reservas/models/reserva';
 import { ReservaDetalleContenido } from '../../../reservas/components/reserva-detalle-contenido';
 import { UsuariosRepository } from '../../data-access/usuarios.repository';
 import { UsuarioDetalle } from '../../models/usuario';
 import {
   ETIQUETAS_ACCION_RESERVA,
+  ETIQUETAS_CUENTA_RECEPTORA,
   ETIQUETAS_ESTADO_COMPROBANTE,
+  ETIQUETAS_ESTADO_DEVOLUCION,
   ETIQUETAS_METODO_PAGO,
   OPCIONES_CUENTA_RECEPTORA,
+  OPCIONES_METODO_PAGO,
+  claseEstadoDevolucion,
   claseEstadoPago
 } from '../../../reservas/models/reserva-presentacion';
 
@@ -45,7 +50,7 @@ function calcularDiasHastaSalidaLima(fechaSalida: string): number {
  */
 @Component({
   selector: 'vp-detalle-reserva-admin',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido],
   templateUrl: './detalle-reserva-admin.html',
   styleUrls: ['../gestion.css', './reservas.css']
 })
@@ -59,8 +64,11 @@ export class DetalleReservaAdmin {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
 
+  private readonly devolucionDialog = viewChild<ElementRef<HTMLDialogElement>>('devolucionDialog');
+
   private consulta?: Subscription;
   private consultaImagen?: Subscription;
+  private consultaImagenDevolucion?: Subscription;
   private consultaCliente?: Subscription;
   private clienteSolicitadoId?: number;
   private idActual?: number;
@@ -68,8 +76,12 @@ export class DetalleReservaAdmin {
   readonly etiquetasComprobante = ETIQUETAS_ESTADO_COMPROBANTE;
   readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
   readonly etiquetasAccion = ETIQUETAS_ACCION_RESERVA;
+  readonly etiquetasDevolucion = ETIQUETAS_ESTADO_DEVOLUCION;
+  readonly etiquetasCuenta = ETIQUETAS_CUENTA_RECEPTORA;
+  readonly metodosPago = OPCIONES_METODO_PAGO;
   readonly cuentasReceptoras = OPCIONES_CUENTA_RECEPTORA;
   readonly clasePago = claseEstadoPago;
+  readonly claseDevolucion = claseEstadoDevolucion;
 
   readonly detalle = signal<ReservaDetalleResponse | null>(null);
   readonly cargando = signal(true);
@@ -90,6 +102,20 @@ export class DetalleReservaAdmin {
   readonly procesando = signal(false);
   readonly mensajeAccion = signal('');
   readonly errorAccion = signal('');
+
+  // Estado del módulo de devoluciones (#8): visualización de comprobante y modal de registro.
+  readonly comprobanteDevolucionUrl = signal<string | null>(null);
+  readonly cargandoComprobanteDevolucion = signal(false);
+  readonly errorComprobanteDevolucion = signal('');
+  readonly modalDevolucionAbierto = signal(false);
+  readonly archivoDevolucion = signal<File | null>(null);
+  readonly vistaPreviaDevolucionUrl = signal<string | null>(null);
+  readonly errorArchivoDevolucion = signal('');
+  readonly errorModalDevolucion = signal('');
+  readonly guardandoDevolucion = signal(false);
+
+  readonly devolucionAdmin = computed(() => this.detalle()?.detalleAdministrativo?.devolucionAdmin ?? null);
+  readonly puedeRegistrarDevolucion = computed(() => this.devolucionAdmin()?.estado === 'PENDIENTE');
 
   readonly puedeAprobar = computed(() => {
     const d = this.detalle();
@@ -179,12 +205,24 @@ export class DetalleReservaAdmin {
     confirmarSinAbono: [false]
   });
 
+  // Formulario del modal para completar una devolución pendiente (#8).
+  readonly devolucionForm = this.fb.group({
+    metodoDevolucion: ['YAPE' as MetodoPago, Validators.required],
+    cuentaOrigen: ['BCP_01' as CuentaReceptora, Validators.required],
+    referenciaOperacion: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
+    destinoDevolucion: ['', [Validators.maxLength(120)]],
+    observacion: ['', [Validators.maxLength(500)]]
+  });
+
   constructor() {
-    // Libera el ObjectURL temporal del comprobante al salir de la página para evitar fugas de memoria.
+    // Libera los ObjectURL temporales al salir de la página para evitar fugas de memoria.
     this.destroyRef.onDestroy(() => {
       this.consulta?.unsubscribe();
       this.consultaImagen?.unsubscribe();
+      this.consultaImagenDevolucion?.unsubscribe();
       this.limpiarComprobante();
+      this.limpiarComprobanteDevolucion();
+      this.limpiarVistaPreviaDevolucion();
       this.limpiarCliente();
     });
 
@@ -220,6 +258,12 @@ export class DetalleReservaAdmin {
         this.inicializarFormularios(d);
         this.cargarCliente();
         this.cargarComprobante(d.id, d.numeroVersion);
+        const dev = d.detalleAdministrativo?.devolucionAdmin;
+        if (dev?.estado === 'COMPLETADA' && dev.tieneComprobante) {
+          this.cargarComprobanteDevolucion(d.id);
+        } else {
+          this.limpiarComprobanteDevolucion();
+        }
       },
       error: err => {
         if (err instanceof HttpErrorResponse && err.status === 404) {
@@ -249,6 +293,27 @@ export class DetalleReservaAdmin {
         this.cargandoComprobante.set(false);
       }
     });
+  }
+
+  cargarComprobanteDevolucion(id: number) {
+    this.consultaImagenDevolucion?.unsubscribe();
+    this.cargandoComprobanteDevolucion.set(true);
+    this.errorComprobanteDevolucion.set('');
+    this.consultaImagenDevolucion = this.reservasRepo
+      .obtenerComprobanteDevolucionBlob(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          this.limpiarComprobanteDevolucion();
+          this.comprobanteDevolucionUrl.set(URL.createObjectURL(blob));
+          this.cargandoComprobanteDevolucion.set(false);
+        },
+        error: () => {
+          this.limpiarComprobanteDevolucion();
+          this.errorComprobanteDevolucion.set('No pudimos cargar la imagen del comprobante de devolución.');
+          this.cargandoComprobanteDevolucion.set(false);
+        }
+      });
   }
 
   cargarCliente(forzar = false) {
@@ -409,7 +474,10 @@ export class DetalleReservaAdmin {
 
     const valores = this.cancelarForm.getRawValue();
     this.cancelarForm.controls.motivo.markAsTouched();
-    if (this.cancelarForm.controls.motivo.invalid) return;
+    if (this.cancelarForm.controls.motivo.invalid) {
+      this.errorAccion.set('Ingresa el motivo de cancelación.');
+      return;
+    }
 
     const motivo = valores.motivo.trim();
     const esRetenida = this.puedeCancelarRetenida();
@@ -469,9 +537,123 @@ export class DetalleReservaAdmin {
     }
   }
 
+  abrirModalDevolucion() {
+    const d = this.detalle();
+    if (!d || !this.puedeRegistrarDevolucion() || this.guardandoDevolucion()) return;
+    this.devolucionForm.reset({
+      metodoDevolucion: d.metodoPago,
+      cuentaOrigen: 'BCP_01',
+      referenciaOperacion: '',
+      destinoDevolucion: '',
+      observacion: ''
+    });
+    this.archivoDevolucion.set(null);
+    this.errorArchivoDevolucion.set('');
+    this.errorModalDevolucion.set('');
+    this.limpiarVistaPreviaDevolucion();
+    this.modalDevolucionAbierto.set(true);
+    const dialog = this.devolucionDialog()?.nativeElement;
+    if (dialog) {
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+  }
+
+  cerrarModalDevolucion() {
+    if (this.guardandoDevolucion()) return;
+    this.modalDevolucionAbierto.set(false);
+    this.limpiarVistaPreviaDevolucion();
+    const dialog = this.devolucionDialog()?.nativeElement;
+    if (dialog) {
+      if (typeof dialog.close === 'function') {
+        if (dialog.open) dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    }
+  }
+
+  onDialogCancel(event: Event) {
+    event.preventDefault();
+    this.cerrarModalDevolucion();
+  }
+
+  archivoDevolucionCambiado(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0] ?? null;
+    this.errorModalDevolucion.set('');
+    this.limpiarVistaPreviaDevolucion();
+
+    const error = validarArchivoImagen(archivo, 'el comprobante de devolución');
+    if (error) {
+      this.archivoDevolucion.set(null);
+      this.errorArchivoDevolucion.set(error);
+      return;
+    }
+
+    this.archivoDevolucion.set(archivo);
+    this.errorArchivoDevolucion.set('');
+    if (archivo) {
+      this.vistaPreviaDevolucionUrl.set(URL.createObjectURL(archivo));
+    }
+  }
+
+  async ejecutarRegistrarDevolucion() {
+    const d = this.detalle();
+    const dev = this.devolucionAdmin();
+    if (!d || !dev || !this.puedeRegistrarDevolucion() || this.guardandoDevolucion()) return;
+
+    this.errorModalDevolucion.set('');
+    this.devolucionForm.markAllAsTouched();
+
+    const archivo = this.archivoDevolucion();
+    const errorArchivo = validarArchivoImagen(archivo, 'el comprobante de devolución');
+    if (errorArchivo) {
+      this.errorArchivoDevolucion.set(errorArchivo);
+    }
+    if (this.devolucionForm.invalid || !archivo || errorArchivo) {
+      this.errorModalDevolucion.set('Completa los campos obligatorios y adjunta una imagen válida del comprobante.');
+      return;
+    }
+
+    const valores = this.devolucionForm.getRawValue();
+    const referencia = valores.referenciaOperacion.trim();
+    const destino = valores.destinoDevolucion.trim();
+    const observacion = valores.observacion.trim();
+
+    const confirmado = await this.alertas.confirmar(
+      `¿Registrar devolución de la reserva #${d.id}?`,
+      `Se marcará como completada la devolución por S/ ${dev.montoDevuelto.toFixed(2)} (${this.etiquetasMetodo[valores.metodoDevolucion]}, Ref. ${referencia}) y el comprobante quedará visible para el cliente.`,
+      'Sí, registrar devolución'
+    );
+    if (!confirmado) return;
+
+    this.guardandoDevolucion.set(true);
+    try {
+      await firstValueFrom(this.reservasRepo.completarDevolucion(d.id, {
+        metodoDevolucion: valores.metodoDevolucion,
+        cuentaOrigen: valores.cuentaOrigen,
+        referenciaOperacion: referencia,
+        destinoDevolucion: destino || null,
+        observacion: observacion || null
+      }, archivo));
+      this.guardandoDevolucion.set(false);
+      this.cerrarModalDevolucion();
+      this.mensajeAccion.set(`Devolución por S/ ${dev.montoDevuelto.toFixed(2)} registrada correctamente.`);
+      this.cargar();
+    } catch (err) {
+      this.errorModalDevolucion.set(mensajeErrorApi(err, 'No pudimos registrar la devolución.'));
+      this.guardandoDevolucion.set(false);
+    }
+  }
+
   private limpiarEstadoParaCarga() {
     this.limpiarCliente();
     this.limpiarComprobante();
+    this.limpiarComprobanteDevolucion();
     this.historialAbierto.set(false);
     this.detalle.set(null);
     this.error.set('');
@@ -511,6 +693,22 @@ export class DetalleReservaAdmin {
     if (actual) {
       URL.revokeObjectURL(actual);
       this.comprobanteUrl.set(null);
+    }
+  }
+
+  private limpiarComprobanteDevolucion() {
+    const actual = this.comprobanteDevolucionUrl();
+    if (actual) {
+      URL.revokeObjectURL(actual);
+      this.comprobanteDevolucionUrl.set(null);
+    }
+  }
+
+  private limpiarVistaPreviaDevolucion() {
+    const actual = this.vistaPreviaDevolucionUrl();
+    if (actual) {
+      URL.revokeObjectURL(actual);
+      this.vistaPreviaDevolucionUrl.set(null);
     }
   }
 
