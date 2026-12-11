@@ -98,8 +98,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         if (exception instanceof DataIntegrityViolationException integrityException) {
             String detalle = integrityException.getMostSpecificCause().getMessage();
-            if (detalle != null && detalle.toLowerCase(Locale.ROOT).contains("uq_pagos_movimiento")) {
-                return "ABONO_REUTILIZADO";
+
+            if (detalle != null) {
+                String constraint = detalle.toLowerCase(Locale.ROOT);
+
+                if (constraint.contains("uq_pagos_movimiento")) {
+                    return "ABONO_REUTILIZADO";
+                }
+
+                if (constraint.contains("uq_devoluciones_pago")) {
+                    return "DEVOLUCION_YA_EXISTE";
+                }
+
+                if (constraint.contains("uq_devoluciones_movimiento")) {
+                    return "CONSTANCIA_DEVOLUCION_REUTILIZADA";
+                }
             }
         }
         if (exception instanceof HttpMessageNotReadableException) {
@@ -157,6 +170,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 if (constraint.contains("uk_usuarios_email")) return "Este correo ya está registrado.";
                 if (constraint.contains("uk_usuarios_usuario")) return "Este nombre de usuario ya está registrado.";
                 if (constraint.contains("uq_pagos_movimiento")) return "El movimiento bancario ya fue utilizado en otro pago.";
+                if (constraint.contains("uq_devoluciones_pago")) return "Ya existe una devolución registrada para esta reserva.";
+                if (constraint.contains("uq_devoluciones_movimiento")) return "La referencia de operación ya fue utilizada en otra devolución.";
                 if (constraint.contains("uq_salida_paquete_fecha")) return "Ya existe una salida programada para esa fecha en el paquete.";
                 if (constraint.contains("uq_paquete_servicio")) return "La asociación proveedor-servicio ya está incluida en el paquete.";
                 if (constraint.contains("uq_comprobante_pago_version")) return "Ya existe un comprobante registrado para esa versión.";

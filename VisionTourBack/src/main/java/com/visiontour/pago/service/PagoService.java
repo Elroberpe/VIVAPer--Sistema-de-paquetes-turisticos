@@ -32,6 +32,8 @@ public interface PagoService {
     void resolverPago(Pago p, ResolverPagoRequest datos, BigDecimal precioTotal,
                       Long adminId, LocalDateTime ahora);
 
+    void rechazarPagoPorCancelacionConDevolucion(Pago p, Long adminId, LocalDateTime ahora);
+
     PagoResumenResponse obtenerResumen(Long reservaId);
 
     Map<Long, PagoResumenResponse> obtenerResumenes(Collection<Long> reservaIds);

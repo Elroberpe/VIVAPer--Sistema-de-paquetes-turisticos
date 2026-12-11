@@ -42,6 +42,21 @@
           <p class="payment-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Estamos verificando tu comprobante de pago. Puedes consultar su estado en esta página.</p>
         }
 
+        @if (r.devolucion; as dev) {
+          <div class="client-refund-trigger">
+            <div>
+              <div class="client-refund-heading-row">
+                <span class="client-refund-title"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución</span>
+                <span class="client-refund-badge">Completada</span>
+              </div>
+              <small>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</small>
+            </div>
+            <button class="btn btn-outline-brand btn-sm" type="button" (click)="verDevolucionModal.abrir()">
+              <i class="bi bi-eye" aria-hidden="true"></i> Ver devolución
+            </button>
+          </div>
+        }
+
         @if (r.permiteReenvio) {
           <div class="resubmit-box" id="reenviar-comprobante">
             <h3>Reenviar comprobante</h3>
@@ -74,5 +89,7 @@
         }
       </div>
     </vp-reserva-detalle-contenido>
+
+    <vp-devolucion-detalle-modal #verDevolucionModal [reservaId]="r.id" [devolucion]="r.devolucion ?? null" />
   }
 </section>

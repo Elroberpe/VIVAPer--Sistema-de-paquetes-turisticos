@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,6 +12,7 @@ import { OPCIONES_METODO_PAGO } from '../models/reserva-presentacion';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { validarArchivoImagen } from '../../../shared/validators/imagen-archivo';
 import { ReservaDetalleContenido } from '../components/reserva-detalle-contenido';
+import { DevolucionDetalleModal } from '../components/devolucion-detalle-modal';
 
 const estadoInicial = {
   cargando: true,
@@ -21,7 +23,7 @@ const estadoInicial = {
 
 @Component({
   selector: 'vp-detalle-reserva',
-  imports: [RouterLink, ReactiveFormsModule, ReservaDetalleContenido],
+  imports: [CurrencyPipe, RouterLink, ReactiveFormsModule, ReservaDetalleContenido, DevolucionDetalleModal],
   templateUrl: './detalle-reserva.html',
   styleUrl: './detalle-reserva.css'
 })
@@ -96,6 +98,7 @@ export class DetalleReserva {
           this.cargandoComprobante.set(false);
         }
       });
+
       onCleanup(() => sub.unsubscribe());
     });
   }

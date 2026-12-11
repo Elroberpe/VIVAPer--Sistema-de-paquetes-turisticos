@@ -46,6 +46,8 @@ public class PagoServiceImpl implements PagoService {
 
     private static final String MOTIVO_PUBLICO_SIN_ABONO =
             "No se verificó ningún abono correspondiente a la reserva";
+    private static final String MOTIVO_PUBLICO_CANCELADA_CON_DEVOLUCION =
+            "Reserva cancelada con devolución en trámite";
 
     private final PagoRepository pagoRepository;
     private final PagoComprobanteRepository comprobanteRepository;
@@ -241,6 +243,36 @@ public class PagoServiceImpl implements PagoService {
                 actual.setFechaRevision(fechaResolucion);
                 actual.setMotivoRechazo(MOTIVO_PUBLICO_SIN_ABONO);
             }
+        }
+
+        pagoRepository.save(p);
+        comprobanteRepository.save(actual);
+    }
+
+    @Override
+    @Transactional
+    public void rechazarPagoPorCancelacionConDevolucion(Pago p, Long adminId, LocalDateTime ahora) {
+        validarArgumentosComunes(p, adminId, ahora);
+        if (p.getEstado() == EstadoPago.APROBADO || p.getEstado() == EstadoPago.DEVUELTO) {
+            throw new ConflictoNegocioException(
+                    "Un pago aprobado o devuelto no puede marcarse como rechazado al cancelar.");
+        }
+
+        // Solo pasamos a RECHAZADO si estaba EN_REVISION; si ya era RECHAZADO conservamos su primera revisión.
+        if (p.getEstado() == EstadoPago.RECHAZADO) {
+            return;
+        }
+
+        PagoComprobante actual = obtenerComprobanteActualForUpdate(p.getId());
+        EstadoComprobante estadoAnterior = actual.getEstado();
+        LocalDateTime fechaResolucion = truncarASegundos(ahora);
+
+        p.setEstado(EstadoPago.RECHAZADO);
+        actual.setEstado(EstadoComprobante.RECHAZADO);
+        if (estadoAnterior == EstadoComprobante.EN_REVISION) {
+            actual.setRevisadoPor(adminId);
+            actual.setFechaRevision(fechaResolucion);
+            actual.setMotivoRechazo(MOTIVO_PUBLICO_CANCELADA_CON_DEVOLUCION);
         }
 
         pagoRepository.save(p);

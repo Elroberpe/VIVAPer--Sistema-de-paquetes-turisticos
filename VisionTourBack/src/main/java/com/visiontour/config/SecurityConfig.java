@@ -82,9 +82,14 @@ public class SecurityConfig {
                                 "/api/reservas/*/retener",
                                 "/api/reservas/*/aprobar",
                                 "/api/reservas/*/observar",
-                                "/api/reservas/*/resolver").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/reservas/*", "/api/reservas/*/comprobante")
-                                .hasAnyRole("CLIENTE", "ADMIN")
+                                "/api/reservas/*/resolver",
+                                "/api/reservas/*/devolucion/completar")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/reservas/*",
+                                "/api/reservas/*/comprobante",
+                                "/api/reservas/*/devolucion/comprobante")
+                        .hasAnyRole("CLIENTE", "ADMIN")
                         .requestMatchers("/api/usuarios/me", "/api/usuarios/me/**")
                                 .hasAnyRole("ADMIN", "EMPLEADO", "CLIENTE")
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("ADMIN")
