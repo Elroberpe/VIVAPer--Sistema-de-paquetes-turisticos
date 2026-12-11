@@ -26,6 +26,7 @@ import com.visiontour.reserva.enums.ResultadoCierre;
 import com.visiontour.reserva.port.DevolucionAperturaPort;
 import com.visiontour.reserva.repository.ReservaDecisionRepository;
 import com.visiontour.reserva.repository.ReservaRepository;
+import com.visiontour.devolucion.enums.EstadoDevolucion;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,6 +43,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.visiontour.devolucion.service.DevolucionService;
 
 /**
  * Servicio de consulta compuesta de reservas e indicadores en memoria (plazo efectivo, retención y reenvío).
@@ -59,9 +61,10 @@ public class ReservaConsultaService {
     private final PaqueteServicioRepository paqueteServicioRepository;
     private final ItinerarioRepository itinerarioRepository;
     private final Clock clock;
+    private final DevolucionService devolucionService;
     private final Optional<DevolucionAperturaPort> devolucionAperturaPort;
 
-    // Constructor compatible con pruebas existentes del Sprint 2 sin puerto de devoluciones.
+    // Constructor compatible con pruebas existentes que solo inyectan DevolucionService.
     public ReservaConsultaService(
             ReservaService reservaService,
             PagoService pagoService,
@@ -69,9 +72,10 @@ public class ReservaConsultaService {
             ReservaDecisionRepository reservaDecisionRepository,
             PaqueteServicioRepository paqueteServicioRepository,
             ItinerarioRepository itinerarioRepository,
-            Clock clock) {
+            Clock clock,
+            DevolucionService devolucionService) {
         this(reservaService, pagoService, reservaRepository, reservaDecisionRepository,
-                paqueteServicioRepository, itinerarioRepository, clock, Optional.empty());
+                paqueteServicioRepository, itinerarioRepository, clock, devolucionService, Optional.empty());
     }
 
     @Autowired
@@ -83,6 +87,7 @@ public class ReservaConsultaService {
             PaqueteServicioRepository paqueteServicioRepository,
             ItinerarioRepository itinerarioRepository,
             Clock clock,
+            DevolucionService devolucionService,
             Optional<DevolucionAperturaPort> devolucionAperturaPort) {
         this.reservaService = reservaService;
         this.pagoService = pagoService;
@@ -91,6 +96,7 @@ public class ReservaConsultaService {
         this.paqueteServicioRepository = paqueteServicioRepository;
         this.itinerarioRepository = itinerarioRepository;
         this.clock = clock;
+        this.devolucionService = devolucionService;
         this.devolucionAperturaPort = devolucionAperturaPort == null ? Optional.empty() : devolucionAperturaPort;
     }
 
@@ -118,15 +124,28 @@ public class ReservaConsultaService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ReservasPaginaResponse listarAdministracion(Long adminId, EstadoReserva estado, int page, int size) {
+    public ReservasPaginaResponse listarAdministracion(
+            Long adminId,
+            EstadoReserva estado,
+            EstadoDevolucion estadoDevolucion,
+            int page,
+            int size
+    ) {
         if (adminId == null) {
-            throw new AccesoDenegadoNegocioException("Se requiere un administrador autenticado.");
+            throw new AccesoDenegadoNegocioException(
+                    "Se requiere un administrador autenticado."
+            );
         }
+
         validarPaginacion(page, size);
+
         PageRequest pageable = PageRequest.of(page, size);
-        Page<Reserva> pagina = estado == null
-                ? reservaRepository.findAllByOrderByFechaReservaDescIdDesc(pageable)
-                : reservaRepository.findByEstadoOrderByFechaReservaDescIdDesc(estado, pageable);
+
+        Page<Reserva> pagina = reservaRepository
+                .findAdministracionFiltrado(
+                        estado, estadoDevolucion, pageable
+                );
+
         return construirPagina(pagina, adminId, true);
     }
 
@@ -195,7 +214,8 @@ public class ReservaConsultaService {
                 resultadoCierre,
                 servicios,
                 itinerario,
-                detalleAdmin
+                detalleAdmin,
+                esAdmin ? null : devolucionService.obtenerResumenParaCliente(r.getId())
         );
     }
 
@@ -257,6 +277,7 @@ public class ReservaConsultaService {
 
         List<Long> ids = reservas.stream().map(Reserva::getId).toList();
         Map<Long, PagoResumenResponse> pagosPorReserva = pagoService.obtenerResumenes(ids);
+        Map<Long, EstadoDevolucion> devolucionesPorReserva = devolucionService.obtenerEstadosPorReservaIds(ids);
         LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         List<ReservaResumenResponse> contenido = reservas.stream()
@@ -281,7 +302,11 @@ public class ReservaConsultaService {
                             r.getEstado(),
                             pago.estadoPago(),
                             r.getFechaReserva(),
-                            indicadores.requiereRevisionManual()
+                            indicadores.requiereRevisionManual(),
+                            esAdmin || devolucionesPorReserva.get(r.getId())
+                                    == EstadoDevolucion.COMPLETADA
+                                    ? devolucionesPorReserva.get(r.getId())
+                                    : null
                     );
                 })
                 .toList();
@@ -315,14 +340,25 @@ public class ReservaConsultaService {
         }
 
         Long clienteId = r.getCliente() == null ? null : r.getCliente().getId();
-        return new DetalleAdministrativoResponse(clienteId, motivoRetencion, decisiones, historialPago);
+        return new DetalleAdministrativoResponse(
+                clienteId,
+                motivoRetencion,
+                decisiones,
+                historialPago,
+                devolucionService.obtenerDetalleAdmin(r.getId())
+        );
     }
 
     private ResultadoCierre resolverResultadoCierre(Reserva reserva, PagoResumenResponse pago) {
         return switch (reserva.getEstado()) {
             case VENCIDA -> ResultadoCierre.CORRECCION_VENCIDA;
             case CANCELADA -> {
-                if (devolucionAperturaPort.map(port -> port.existeParaReserva(reserva.getId())).orElse(false)) {
+                // Usa el puerto desacoplado si está disponible; si no, consulta DevolucionService.
+                boolean tieneDevolucion = devolucionAperturaPort
+                        .map(port -> port.existeParaReserva(reserva.getId()))
+                        .orElseGet(() -> devolucionService != null
+                                && devolucionService.obtenerDetalleAdmin(reserva.getId()) != null);
+                if (tieneDevolucion) {
                     yield ResultadoCierre.CON_DEVOLUCION;
                 }
                 yield pago.estadoPago() == EstadoPago.APROBADO

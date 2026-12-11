@@ -60,7 +60,7 @@ class ReservaRetencionServiceTests {
                 3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, LocalDateTime.of(2026, 12, 25, 9, 0),
                 true, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, LocalDateTime.of(2026, 12, 25, 9, 0),
-                null, false, null, false, null, List.of(), List.of(), null);
+                null, false, null, false, null, List.of(), List.of(), null, null);
 
         when(reservaService.bloquearParaOperacion(51L)).thenReturn(reserva);
         when(reservaConsultaService.construirDetalle(reserva, 3L, true, ahora)).thenReturn(esperado);

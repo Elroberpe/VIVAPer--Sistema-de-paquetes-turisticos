@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.visiontour.devolucion.enums.EstadoDevolucion;
 
 /**
  * Controlador REST del módulo de Reservas: creación, listados paginados, detalle y retención administrativa.
@@ -75,10 +76,15 @@ public class ReservaController {
     public ReservasPaginaResponse listarAdministracion(
             Authentication authentication,
             @RequestParam(required = false) EstadoReserva estado,
+            @RequestParam(required = false) EstadoDevolucion estadoDevolucion,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size
+    ) {
         Long adminId = SecurityUtils.obtenerActorId(authentication);
-        return consultaService.listarAdministracion(adminId, estado, page, size);
+
+        return consultaService.listarAdministracion(
+                adminId, estado, estadoDevolucion, page, size
+        );
     }
 
     @GetMapping("/{id}")

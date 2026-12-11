@@ -5,6 +5,7 @@ import com.visiontour.reserva.enums.EstadoReserva;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import com.visiontour.devolucion.enums.EstadoDevolucion;
 
 /**
  * Resumen de reserva utilizado en listados paginados de cliente y administración.
@@ -21,6 +22,7 @@ public record ReservaResumenResponse(
         EstadoReserva estadoReserva,
         EstadoPago estadoPago,
         LocalDateTime fechaReserva,
-        boolean requiereRevisionManual
+        boolean requiereRevisionManual,
+        EstadoDevolucion estadoDevolucion
 ) {
 }

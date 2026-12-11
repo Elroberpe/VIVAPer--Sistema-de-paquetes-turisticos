@@ -5,6 +5,7 @@ import com.visiontour.reserva.entity.Reserva;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+
 /**
  * Contrato Java del módulo de Reservas consumido por el coordinador, consultas y scheduler.
  */
@@ -40,4 +41,11 @@ public interface ReservaService {
     void procesarLimites(Long reservaId);
 
     void verificarAcceso(Long reservaId, Long actorId, boolean esAdmin);
+
+    void registrarDecisionDevolucion(
+            Reserva reserva,
+            Long adminId,
+            String observacion,
+            LocalDateTime ahora
+    );
 }

@@ -63,7 +63,7 @@ class ReservaControllerTests {
                 3, 2, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), 2, new BigDecimal("800.00"),
                 EstadoReserva.PENDIENTE, EstadoPago.EN_REVISION, LocalDateTime.of(2026, 12, 25, 9, 0),
                 false, 10L, new BigDecimal("400.00"), MetodoPago.YAPE, 1, LocalDateTime.of(2026, 12, 25, 9, 0),
-                null, false, null, false, null, List.of(), List.of(), null);
+                null, false, null, false, null, List.of(), List.of(), null, null);
     }
 
     @Test
@@ -85,12 +85,12 @@ class ReservaControllerTests {
         ReservaDetalleResponse detalle = detalleDummy(51L);
 
         when(consultaService.listarPropias(7L, 0, 10)).thenReturn(pagina);
-        when(consultaService.listarAdministracion(3L, EstadoReserva.OBSERVADA, 0, 10)).thenReturn(pagina);
+        when(consultaService.listarAdministracion(3L, EstadoReserva.OBSERVADA, null, 0, 10)).thenReturn(pagina);
         when(consultaService.obtenerDetalle(51L, 7L, false)).thenReturn(detalle);
         when(retencionService.retener(51L, 3L, new RetenerReservaRequest("Posible abono"))).thenReturn(detalle);
 
         assertThat(controller.listarPropias(authCliente(7L), 0, 10)).isSameAs(pagina);
-        assertThat(controller.listarAdministracion(authAdmin(3L), EstadoReserva.OBSERVADA, 0, 10)).isSameAs(pagina);
+        assertThat(controller.listarAdministracion(authAdmin(3L), EstadoReserva.OBSERVADA, null, 0, 10)).isSameAs(pagina);
         assertThat(controller.obtenerDetalle(authCliente(7L), 51L)).isSameAs(detalle);
         assertThat(controller.retener(authAdmin(3L), 51L, new RetenerReservaRequest("Posible abono")))
                 .isSameAs(detalle);

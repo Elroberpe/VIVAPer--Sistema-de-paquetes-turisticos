@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.visiontour.destino.entity.Destino;
+import com.visiontour.devolucion.service.DevolucionService;
 import com.visiontour.pago.dto.PagoResumenResponse;
 import com.visiontour.pago.enums.EstadoPago;
 import com.visiontour.pago.enums.MetodoPago;
@@ -58,6 +59,8 @@ class ReservaConsultaResultadoCierreTests {
     @Mock
     private ItinerarioRepository itinerarioRepository;
     @Mock
+    private DevolucionService devolucionService;
+    @Mock
     private DevolucionAperturaPort devolucionPort;
 
     private ReservaConsultaService consultaService;
@@ -67,7 +70,7 @@ class ReservaConsultaResultadoCierreTests {
         Clock clock = Clock.fixed(AHORA.atZone(ZONA_LIMA).toInstant(), ZONA_LIMA);
         consultaService = new ReservaConsultaService(
                 reservaService, pagoService, reservaRepository, reservaDecisionRepository,
-                paqueteServicioRepository, itinerarioRepository, clock, Optional.of(devolucionPort));
+                paqueteServicioRepository, itinerarioRepository, clock, devolucionService, Optional.of(devolucionPort));
     }
 
     private Reserva reservaCancelada(Long id) {
