@@ -8,6 +8,19 @@
 .resubmit-box h3 { font-size: 15px; font-weight: 700; margin-bottom: .4rem; }
 .resubmit-box > p { font-size: 12px; color: var(--color-text-muted); margin-bottom: 1rem; }
 .field-error { color: var(--color-error); font-size: 12px; margin: .4rem 0 0; }
+.client-refund-box { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border-subtle); }
+.client-refund-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.client-refund-header h3 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; color: var(--color-brand); }
+.client-refund-header h3 i { color: var(--color-action-readable); }
+.client-refund-badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--color-positive-surface); color: var(--color-positive-text); }
+.client-refund-list { display: grid; gap: 8px; margin: 0 0 12px; font-size: 13px; }
+.client-refund-list > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.client-refund-list dt { color: var(--color-text-muted); font-weight: 500; margin: 0; }
+.client-refund-list dd { color: var(--color-brand); margin: 0; text-align: right; overflow-wrap: anywhere; }
+.client-refund-receipt-label { display: block; font-size: 12px; font-weight: 600; color: var(--color-brand); margin-bottom: 8px; }
+.client-refund-stage { position: relative; border: 1px solid var(--color-border-subtle); border-radius: 10px; overflow: hidden; background: #f8fafc; }
+.client-refund-preview { display: block; width: 100%; max-height: 280px; object-fit: contain; }
+.client-refund-expand { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: rgba(10, 37, 64, 0.78); color: #ffffff; text-decoration: none; }
 @media (width < 768px) {
   .booking-detail-page { width: calc(100% - var(--space-md) * 2); padding-top: var(--space-lg); }
   .detail-heading h1 { font-size: var(--type-headline-md-size); line-height: var(--type-headline-md-leading); }

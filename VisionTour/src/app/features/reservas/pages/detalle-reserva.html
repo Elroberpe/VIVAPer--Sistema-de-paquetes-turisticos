@@ -42,6 +42,45 @@
           <p class="payment-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Estamos verificando tu comprobante de pago. Puedes consultar su estado en esta página.</p>
         }
 
+        @if (r.devolucion; as dev) {
+          <section class="client-refund-box" aria-label="Información de devolución">
+            <div class="client-refund-header">
+              <h3><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución realizada</h3>
+              <span class="client-refund-badge">Completada</span>
+            </div>
+            <dl class="client-refund-list">
+              <div><dt>Monto devuelto:</dt><dd><strong>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
+              @if (dev.metodoDevolucion) {
+                <div><dt>Método:</dt><dd>{{ etiquetasMetodo[dev.metodoDevolucion] }}</dd></div>
+              }
+              @if (dev.destinoDevolucion) {
+                <div><dt>Destino:</dt><dd>{{ dev.destinoDevolucion }}</dd></div>
+              }
+              @if (dev.fechaDevolucion) {
+                <div><dt>Fecha de devolución:</dt><dd>{{ dev.fechaDevolucion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+              }
+            </dl>
+
+            @if (dev.tieneComprobante) {
+              <div class="client-refund-receipt">
+                <span class="client-refund-receipt-label">Comprobante de devolución</span>
+                @if (cargandoComprobanteDevolucion()) {
+                  <p class="mt-2 mb-0" role="status">Cargando comprobante…</p>
+                } @else if (errorCargaComprobanteDevolucion()) {
+                  <p class="field-error" role="alert">{{ errorCargaComprobanteDevolucion() }}</p>
+                } @else if (comprobanteDevolucionUrl()) {
+                  <div class="client-refund-stage">
+                    <a class="client-refund-expand" [href]="comprobanteDevolucionUrl()" target="_blank" rel="noopener" aria-label="Abrir comprobante de devolución en tamaño completo" title="Ampliar comprobante">
+                      <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
+                    </a>
+                    <img class="client-refund-preview" [src]="comprobanteDevolucionUrl()" [alt]="'Comprobante de devolución de la reserva #' + r.id">
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
         @if (r.permiteReenvio) {
           <div class="resubmit-box" id="reenviar-comprobante">
             <h3>Reenviar comprobante</h3>

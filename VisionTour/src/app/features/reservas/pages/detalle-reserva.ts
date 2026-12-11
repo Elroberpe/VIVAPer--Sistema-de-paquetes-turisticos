@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { BehaviorSubject, catchError, combineLatest, firstValueFrom, map, of, st
 import { ReservasRepository } from '../data-access/reservas.repository';
 import { PagosRepository } from '../data-access/pagos.repository';
 import { MetodoPago, ReservaDetalleResponse } from '../models/reserva';
-import { OPCIONES_METODO_PAGO } from '../models/reserva-presentacion';
+import { ETIQUETAS_METODO_PAGO, OPCIONES_METODO_PAGO } from '../models/reserva-presentacion';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { validarArchivoImagen } from '../../../shared/validators/imagen-archivo';
 import { ReservaDetalleContenido } from '../components/reserva-detalle-contenido';
@@ -21,7 +22,7 @@ const estadoInicial = {
 
 @Component({
   selector: 'vp-detalle-reserva',
-  imports: [RouterLink, ReactiveFormsModule, ReservaDetalleContenido],
+  imports: [CurrencyPipe, DatePipe, RouterLink, ReactiveFormsModule, ReservaDetalleContenido],
   templateUrl: './detalle-reserva.html',
   styleUrl: './detalle-reserva.css'
 })
@@ -33,10 +34,16 @@ export class DetalleReserva {
   private readonly recarga = new BehaviorSubject<void>(undefined);
 
   readonly metodosPago = OPCIONES_METODO_PAGO;
+  readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
 
   readonly comprobanteUrl = signal<string | null>(null);
   readonly cargandoComprobante = signal(false);
   readonly errorCargaComprobante = signal('');
+
+  // Comprobante de devolución visible para el cliente únicamente cuando está COMPLETADA (#8b).
+  readonly comprobanteDevolucionUrl = signal<string | null>(null);
+  readonly cargandoComprobanteDevolucion = signal(false);
+  readonly errorCargaComprobanteDevolucion = signal('');
 
   readonly nuevoArchivo = signal<File | null>(null);
   readonly errorArchivo = signal('');
@@ -72,13 +79,17 @@ export class DetalleReserva {
   ), { initialValue: estadoInicial });
 
   constructor() {
-    // Garantiza liberar la URL temporal del Blob cuando se destruye el componente.
-    this.destroyRef.onDestroy(() => this.liberarComprobanteUrl());
+    // Garantiza liberar las URLs temporales de los Blobs cuando se destruye el componente.
+    this.destroyRef.onDestroy(() => {
+      this.liberarComprobanteUrl();
+      this.liberarComprobanteDevolucionUrl();
+    });
 
     effect(onCleanup => {
       const reserva = this.estado().reserva;
       if (!reserva) {
         this.liberarComprobanteUrl();
+        this.liberarComprobanteDevolucionUrl();
         return;
       }
       this.form.controls.metodoPago.setValue(reserva.metodoPago);
@@ -96,7 +107,34 @@ export class DetalleReserva {
           this.cargandoComprobante.set(false);
         }
       });
-      onCleanup(() => sub.unsubscribe());
+
+      // Solo consultamos el comprobante de devolución si el backend expone una devolución COMPLETADA con archivo.
+      let subDevolucion: { unsubscribe(): void } | undefined;
+      if (reserva.devolucion?.estado === 'COMPLETADA' && reserva.devolucion.tieneComprobante) {
+        this.cargandoComprobanteDevolucion.set(true);
+        this.errorCargaComprobanteDevolucion.set('');
+        subDevolucion = this.repo.obtenerComprobanteDevolucionBlob(reserva.id).subscribe({
+          next: blob => {
+            this.liberarComprobanteDevolucionUrl();
+            this.comprobanteDevolucionUrl.set(URL.createObjectURL(blob));
+            this.cargandoComprobanteDevolucion.set(false);
+          },
+          error: () => {
+            this.liberarComprobanteDevolucionUrl();
+            this.errorCargaComprobanteDevolucion.set('No pudimos cargar el comprobante de devolución.');
+            this.cargandoComprobanteDevolucion.set(false);
+          }
+        });
+      } else {
+        this.liberarComprobanteDevolucionUrl();
+        this.cargandoComprobanteDevolucion.set(false);
+        this.errorCargaComprobanteDevolucion.set('');
+      }
+
+      onCleanup(() => {
+        sub.unsubscribe();
+        subDevolucion?.unsubscribe();
+      });
     });
   }
 
@@ -105,6 +143,14 @@ export class DetalleReserva {
     if (actual) {
       URL.revokeObjectURL(actual);
       this.comprobanteUrl.set(null);
+    }
+  }
+
+  private liberarComprobanteDevolucionUrl() {
+    const actual = this.comprobanteDevolucionUrl();
+    if (actual) {
+      URL.revokeObjectURL(actual);
+      this.comprobanteDevolucionUrl.set(null);
     }
   }
 

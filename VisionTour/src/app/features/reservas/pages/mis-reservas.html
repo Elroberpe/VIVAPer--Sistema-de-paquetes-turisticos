@@ -55,6 +55,9 @@
               @if (reserva.requiereRevisionManual) {
                 <span class="status-badge badge-manual"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
               }
+              @if (reserva.estadoDevolucion === 'COMPLETADA') {
+                <span class="status-badge badge-success"><i class="bi bi-check2-circle" aria-hidden="true"></i> Devolución completada</span>
+              }
             </div>
             <span class="booking-id">Reserva #{{ reserva.id }}</span>
             <span class="booking-date">Fecha de reserva: {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</span>
