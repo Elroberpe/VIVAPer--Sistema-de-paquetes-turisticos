@@ -168,7 +168,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
 
     pagina.resolverForm.patchValue({ decision: 'CANCELAR_SIN_ABONO', motivo: 'Sin abono en cuenta', confirmarSinAbono: false });
     await pagina.ejecutarResolver();
-    expect(pagina.errorAccion()).toContain('Debes confirmar explícitamente');
+    expect(pagina.errorAccion()).toContain('confirmación');
     http.expectNone('/api/reservas/51/resolver');
 
     pagina.resolverForm.controls.confirmarSinAbono.setValue(true);
@@ -326,7 +326,7 @@ describe('Panel Admin — Reservas y Pagos', () => {
     await ejecucion;
 
     expect(pagina.mensajeAccion()).toContain('800.00');
-    expect(pagina.mensajeAccion()).toContain('transferir manualmente');
+    expect(pagina.mensajeAccion()).toContain('Devolución pendiente');
     http.expectOne('/api/reservas/51').flush({ ...detalleConfirmada, estadoReserva: 'CANCELADA', resultadoCierre: 'CON_DEVOLUCION' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
   });
@@ -387,5 +387,126 @@ describe('Panel Admin — Reservas y Pagos', () => {
     await ejecucionSin;
     http.expectOne('/api/reservas/51').flush({ ...detalleRetenida, estadoReserva: 'CANCELADA', resultadoCierre: 'SIN_ABONO' });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+  });
+
+  it('filtra reservas por estadoDevolucion=PENDIENTE en el listado admin', async () => {
+    // Inicia sesión de admin y carga el listado sin filtro de devolución.
+    const inicial = await abrirListado('/admin/reservas', { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+    expect(inicial.request.params.has('estadoDevolucion')).toBe(false);
+
+    const botones = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.status-tabs button'));
+    const tabPendienteDev = botones.find(b => b.textContent?.includes('Pendiente de devolución'));
+    expect(tabPendienteDev).toBeTruthy();
+    tabPendienteDev!.click();
+    await renderizar();
+
+    const req = http.expectOne(r => r.url === '/api/reservas' && r.params.get('estadoDevolucion') === 'PENDIENTE');
+    req.flush({
+      content: [{
+        id: 51, paqueteNombre: 'Machu Picchu Clásico', paqueteImagen: '/api/paquetes/1/imagen',
+        destinoNombre: 'Cusco', destinoUbicacion: 'Cusco, Perú', fechaSalida: '2026-12-28',
+        cantidadPersonas: 2, precioTotal: 800, estadoReserva: 'CANCELADA', estadoPago: 'APROBADO',
+        fechaReserva: '2026-12-25T09:00:00', requiereRevisionManual: false, estadoDevolucion: 'PENDIENTE'
+      }],
+      page: 0, size: 10, totalElements: 1, totalPages: 1
+    });
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('Devolución pendiente');
+  });
+
+  it('permite completar una devolución pendiente desde el modal y cargar luego su comprobante', async () => {
+    const pagina = await abrirDetalle(51);
+    const detallePendienteDevolucion: ReservaDetalleResponse = {
+      ...detallePendiente,
+      estadoReserva: 'CANCELADA',
+      estadoPago: 'APROBADO',
+      resultadoCierre: 'CON_DEVOLUCION',
+      detalleAdministrativo: {
+        ...detallePendiente.detalleAdministrativo!,
+        devolucionAdmin: {
+          id: 9,
+          reservaId: 51,
+          pagoId: 100,
+          estado: 'PENDIENTE',
+          montoDevuelto: 560,
+          fechaSolicitud: '2026-12-26T10:00:00',
+          metodoDevolucion: null,
+          cuentaOrigen: null,
+          referenciaOperacion: null,
+          destinoDevolucion: null,
+          procesadoPor: null,
+          fechaDevolucion: null,
+          tieneComprobante: false
+        }
+      }
+    };
+
+    http.expectOne('/api/reservas/51').flush(detallePendienteDevolucion);
+    http.expectOne('/api/usuarios/7').flush(clienteReserva);
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    await renderizar();
+
+    const dialog = harness.routeNativeElement!.querySelector<HTMLDialogElement>('dialog.record-dialog')!;
+    // Verificamos que el <dialog> se oculte antes de abrir SweetAlert2 (evita bloqueo por Top Layer).
+    vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockImplementation(async () => {
+      expect(dialog.hasAttribute('open')).toBe(false);
+      return true;
+    });
+
+    expect(pagina.puedeRegistrarDevolucion()).toBe(true);
+    pagina.abrirModalDevolucion();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    pagina.devolucionForm.patchValue({
+      metodoDevolucion: 'YAPE',
+      cuentaOrigen: 'BCP_01',
+      referenciaOperacion: 'OP-DEV-900',
+      destinoDevolucion: 'Yape 999***222',
+      observacion: 'Reembolso 70%'
+    });
+    pagina.archivoDevolucion.set(new File(['img'], 'constancia.png', { type: 'image/png' }));
+
+    const ejecucion = pagina.ejecutarRegistrarDevolucion();
+    await Promise.resolve();
+    const req = http.expectOne('/api/reservas/51/devolucion/completar');
+    expect(req.request.method).toBe('PATCH');
+    req.flush({
+      id: 9, reservaId: 51, pagoId: 100, estado: 'COMPLETADA', montoDevuelto: 560,
+      fechaSolicitud: '2026-12-26T10:00:00', metodoDevolucion: 'YAPE', cuentaOrigen: 'BCP_01',
+      referenciaOperacion: 'OP-DEV-900', destinoDevolucion: 'Yape 999***222', procesadoPor: 3,
+      fechaDevolucion: '2026-12-26T12:00:00', tieneComprobante: true
+    });
+    await ejecucion;
+
+    expect(pagina.mensajeAccion()).toContain('560.00');
+    http.expectOne('/api/reservas/51').flush({
+      ...detallePendienteDevolucion,
+      detalleAdministrativo: {
+        ...detallePendienteDevolucion.detalleAdministrativo!,
+        devolucionAdmin: {
+          id: 9, reservaId: 51, pagoId: 100, estado: 'COMPLETADA', montoDevuelto: 560,
+          fechaSolicitud: '2026-12-26T10:00:00', metodoDevolucion: 'YAPE', cuentaOrigen: 'BCP_01',
+          referenciaOperacion: 'OP-DEV-900', destinoDevolucion: 'Yape 999***222', procesadoPor: 3,
+          fechaDevolucion: '2026-12-26T12:00:00', tieneComprobante: true
+        }
+      }
+    });
+    http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    // El comprobante de devolución se descarga al abrir el modal "Ver devolución".
+    http.expectNone('/api/reservas/51/devolucion/comprobante');
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('Devolución: Completada');
+    const botonVer = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.admin-refund-trigger button');
+    expect(botonVer?.textContent).toContain('Ver devolución');
+    botonVer!.click();
+    await renderizar();
+
+    const reqImgDev = http.expectOne('/api/reservas/51/devolucion/comprobante');
+    expect(reqImgDev.request.responseType).toBe('blob');
+    reqImgDev.flush(new Blob(['constancia'], { type: 'image/png' }));
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('OP-DEV-900');
   });
 });

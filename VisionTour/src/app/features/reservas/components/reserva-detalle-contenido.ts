@@ -2,10 +2,12 @@ import { Component, computed, input } from '@angular/core';
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ReservaDetalleResponse } from '../models/reserva';
 import {
+  ETIQUETAS_ESTADO_DEVOLUCION,
   ETIQUETAS_ESTADO_PAGO,
   ETIQUETAS_ESTADO_RESERVA,
   ETIQUETAS_METODO_PAGO,
   ETIQUETAS_RESULTADO_CIERRE,
+  claseEstadoDevolucion,
   claseEstadoPago,
   claseEstadoReserva
 } from '../models/reserva-presentacion';
@@ -31,12 +33,22 @@ export class ReservaDetalleContenido {
 
   readonly versionMostrada = computed(() => this.numeroVersion() ?? this.reserva().numeroVersion);
   readonly comprobanteMostrado = computed(() => this.reserva().detalleAdministrativo?.historialPago.versiones.find(version => version.numeroVersion === this.versionMostrada()));
+  // En vista cliente solo exponemos el estado de devolución cuando ya está COMPLETADA; en admin mostramos ambos.
+  readonly estadoDevolucionHeader = computed(() => {
+    const r = this.reserva();
+    if (this.vistaCliente()) {
+      return r.devolucion?.estado === 'COMPLETADA' ? 'COMPLETADA' as const : null;
+    }
+    return r.detalleAdministrativo?.devolucionAdmin?.estado ?? null;
+  });
   readonly etiquetasReserva = ETIQUETAS_ESTADO_RESERVA;
   readonly etiquetasPago = ETIQUETAS_ESTADO_PAGO;
+  readonly etiquetasDevolucion = ETIQUETAS_ESTADO_DEVOLUCION;
   readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
   readonly etiquetasCierre = ETIQUETAS_RESULTADO_CIERRE;
   readonly claseReserva = claseEstadoReserva;
   readonly clasePago = claseEstadoPago;
+  readonly claseDevolucion = claseEstadoDevolucion;
 
   iconoEstadoPago(estado: string): string {
     switch (estado) {

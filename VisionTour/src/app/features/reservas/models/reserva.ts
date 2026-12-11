@@ -12,7 +12,10 @@ export type AccionReserva =
   | 'RETENCION'
   | 'CONFIRMACION'
   | 'CANCELACION'
-  | 'VENCIMIENTO';
+  | 'VENCIMIENTO'
+  | 'DEVOLUCION';
+
+export type EstadoDevolucion = 'PENDIENTE' | 'COMPLETADA';
 
 export type ResultadoCierre =
   | 'SIN_ABONO'
@@ -55,6 +58,43 @@ export interface CancelacionReservaResponse {
   requiereDevolucion: boolean;
   porcentajeAplicado: number;
   montoDevuelto: number | null;
+}
+
+// Datos del formulario administrativo para completar una devolución pendiente (#8).
+export interface CompletarDevolucionRequest {
+  metodoDevolucion: MetodoPago;
+  cuentaOrigen: CuentaReceptora;
+  referenciaOperacion: string;
+  destinoDevolucion?: string | null;
+  observacion?: string | null;
+}
+
+// Resumen público de devolución expuesto al cliente solo cuando está COMPLETADA (#8b).
+export interface DevolucionResumenResponse {
+  id: number;
+  estado: EstadoDevolucion;
+  montoDevuelto: number;
+  metodoDevolucion: MetodoPago | null;
+  destinoDevolucion: string | null;
+  fechaDevolucion: string | null;
+  tieneComprobante: boolean;
+}
+
+// Detalle completo de devolución expuesto exclusivamente al administrador (#8).
+export interface DevolucionAdminResponse {
+  id: number;
+  reservaId: number;
+  pagoId: number;
+  estado: EstadoDevolucion;
+  montoDevuelto: number;
+  fechaSolicitud: string;
+  metodoDevolucion: MetodoPago | null;
+  cuentaOrigen: CuentaReceptora | null;
+  referenciaOperacion: string | null;
+  destinoDevolucion: string | null;
+  procesadoPor: number | null;
+  fechaDevolucion: string | null;
+  tieneComprobante: boolean;
 }
 
 export interface MovimientoVerificadoRequest {
@@ -125,6 +165,7 @@ export interface DetalleAdministrativoResponse {
   motivoRetencion: string | null;
   decisiones: ReservaDecisionResponse[];
   historialPago: PagoHistorialResponse;
+  devolucionAdmin?: DevolucionAdminResponse | null;
 }
 
 export interface ReservaResumenResponse {
@@ -140,6 +181,7 @@ export interface ReservaResumenResponse {
   estadoPago: EstadoPago;
   fechaReserva: string;
   requiereRevisionManual: boolean;
+  estadoDevolucion?: EstadoDevolucion | null;
 }
 
 export interface ReservaDetalleResponse {
@@ -172,6 +214,7 @@ export interface ReservaDetalleResponse {
   permiteReenvio: boolean;
   resultadoCierre: ResultadoCierre | null;
   detalleAdministrativo: DetalleAdministrativoResponse | null;
+  devolucion?: DevolucionResumenResponse | null;
 }
 
 export interface ReservasPaginaResponse {

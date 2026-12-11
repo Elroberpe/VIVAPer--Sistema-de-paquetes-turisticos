@@ -1,5 +1,5 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -8,17 +8,23 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { AuthSessionService } from '../../../../core/auth/auth-session.service';
 import { AlertasService } from '../../../../core/services/alertas.service';
 import { mensajeErrorApi } from '../../../../core/http/api-error';
+import { validarArchivoImagen } from '../../../../shared/validators/imagen-archivo';
 import { ReservasRepository } from '../../../reservas/data-access/reservas.repository';
 import { PagosRepository } from '../../../reservas/data-access/pagos.repository';
-import { CuentaReceptora, DecisionResolucion, ReservaDetalleResponse } from '../../../reservas/models/reserva';
+import { CuentaReceptora, DecisionResolucion, MetodoPago, ReservaDetalleResponse } from '../../../reservas/models/reserva';
 import { ReservaDetalleContenido } from '../../../reservas/components/reserva-detalle-contenido';
+import { DevolucionDetalleModal } from '../../../reservas/components/devolucion-detalle-modal';
 import { UsuariosRepository } from '../../data-access/usuarios.repository';
 import { UsuarioDetalle } from '../../models/usuario';
 import {
   ETIQUETAS_ACCION_RESERVA,
+  ETIQUETAS_CUENTA_RECEPTORA,
   ETIQUETAS_ESTADO_COMPROBANTE,
+  ETIQUETAS_ESTADO_DEVOLUCION,
   ETIQUETAS_METODO_PAGO,
   OPCIONES_CUENTA_RECEPTORA,
+  OPCIONES_METODO_PAGO,
+  claseEstadoDevolucion,
   claseEstadoPago
 } from '../../../reservas/models/reserva-presentacion';
 
@@ -45,7 +51,7 @@ function calcularDiasHastaSalidaLima(fechaSalida: string): number {
  */
 @Component({
   selector: 'vp-detalle-reserva-admin',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink, ReservaDetalleContenido, DevolucionDetalleModal],
   templateUrl: './detalle-reserva-admin.html',
   styleUrls: ['../gestion.css', './reservas.css']
 })
@@ -59,17 +65,24 @@ export class DetalleReservaAdmin {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
 
+  private readonly devolucionDialog = viewChild<ElementRef<HTMLDialogElement>>('devolucionDialog');
+
   private consulta?: Subscription;
   private consultaImagen?: Subscription;
   private consultaCliente?: Subscription;
+  private timerMensaje?: ReturnType<typeof setTimeout>;
   private clienteSolicitadoId?: number;
   private idActual?: number;
 
   readonly etiquetasComprobante = ETIQUETAS_ESTADO_COMPROBANTE;
   readonly etiquetasMetodo = ETIQUETAS_METODO_PAGO;
   readonly etiquetasAccion = ETIQUETAS_ACCION_RESERVA;
+  readonly etiquetasDevolucion = ETIQUETAS_ESTADO_DEVOLUCION;
+  readonly etiquetasCuenta = ETIQUETAS_CUENTA_RECEPTORA;
+  readonly metodosPago = OPCIONES_METODO_PAGO;
   readonly cuentasReceptoras = OPCIONES_CUENTA_RECEPTORA;
   readonly clasePago = claseEstadoPago;
+  readonly claseDevolucion = claseEstadoDevolucion;
 
   readonly detalle = signal<ReservaDetalleResponse | null>(null);
   readonly cargando = signal(true);
@@ -90,6 +103,17 @@ export class DetalleReservaAdmin {
   readonly procesando = signal(false);
   readonly mensajeAccion = signal('');
   readonly errorAccion = signal('');
+
+  // Estado del modal de registro de devolución (#8).
+  readonly modalDevolucionAbierto = signal(false);
+  readonly archivoDevolucion = signal<File | null>(null);
+  readonly vistaPreviaDevolucionUrl = signal<string | null>(null);
+  readonly errorArchivoDevolucion = signal('');
+  readonly errorModalDevolucion = signal('');
+  readonly guardandoDevolucion = signal(false);
+
+  readonly devolucionAdmin = computed(() => this.detalle()?.detalleAdministrativo?.devolucionAdmin ?? null);
+  readonly puedeRegistrarDevolucion = computed(() => this.devolucionAdmin()?.estado === 'PENDIENTE');
 
   readonly puedeAprobar = computed(() => {
     const d = this.detalle();
@@ -126,7 +150,7 @@ export class DetalleReservaAdmin {
         porcentaje: 100,
         montoEstimado: d.precioTotal,
         requiereDevolucion: true,
-        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 100% (S/ ${d.precioTotal.toFixed(2)}). La transferencia se realiza manualmente fuera del sistema.`
+        resumen: `Faltan ${dias} días · Devolución 100%: S/ ${d.precioTotal.toFixed(2)}`
       };
     }
     if (dias >= 3) {
@@ -136,7 +160,7 @@ export class DetalleReservaAdmin {
         porcentaje: 70,
         montoEstimado: monto,
         requiereDevolucion: true,
-        resumen: `Faltan ${dias} días para la salida: corresponde devolución del 70% (S/ ${monto.toFixed(2)} · 30% de penalidad). La transferencia se realiza manualmente fuera del sistema.`
+        resumen: `Faltan ${dias} días · Devolución 70%: S/ ${monto.toFixed(2)}`
       };
     }
     return {
@@ -144,7 +168,7 @@ export class DetalleReservaAdmin {
       porcentaje: 0,
       montoEstimado: 0,
       requiereDevolucion: false,
-      resumen: `Falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'} para la salida (< 3 días): la reserva se cancelará sin devolución de dinero (S/ 0.00).`
+      resumen: `Falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'} · Sin devolución`
     };
   });
 
@@ -179,13 +203,24 @@ export class DetalleReservaAdmin {
     confirmarSinAbono: [false]
   });
 
+  // Formulario del modal para completar una devolución pendiente (#8).
+  readonly devolucionForm = this.fb.group({
+    metodoDevolucion: ['YAPE' as MetodoPago, Validators.required],
+    cuentaOrigen: ['BCP_01' as CuentaReceptora, Validators.required],
+    referenciaOperacion: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
+    destinoDevolucion: ['', [Validators.maxLength(120)]],
+    observacion: ['', [Validators.maxLength(500)]]
+  });
+
   constructor() {
-    // Libera el ObjectURL temporal del comprobante al salir de la página para evitar fugas de memoria.
+    // Libera los ObjectURL temporales al salir de la página para evitar fugas de memoria.
     this.destroyRef.onDestroy(() => {
       this.consulta?.unsubscribe();
       this.consultaImagen?.unsubscribe();
       this.limpiarComprobante();
+      this.limpiarVistaPreviaDevolucion();
       this.limpiarCliente();
+      this.limpiarTimerMensaje();
     });
 
     // Reacciona al parámetro :id de la ruta /admin/reservas/:id.
@@ -299,7 +334,7 @@ export class DetalleReservaAdmin {
           importeVerificado: Number(Number(importeVerificado).toFixed(2))
         }
       }));
-      this.mensajeAccion.set('Pago aprobado y reserva confirmada correctamente.');
+      this.mostrarMensajeAccion('Pago aprobado y reserva confirmada correctamente.');
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo aprobar el pago.'));
@@ -322,7 +357,7 @@ export class DetalleReservaAdmin {
         requiereRevisionManual,
         numeroVersion: d.numeroVersion
       }));
-      this.mensajeAccion.set('Comprobante observado correctamente.');
+      this.mostrarMensajeAccion('Comprobante observado correctamente.');
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo observar el comprobante.'));
@@ -343,7 +378,7 @@ export class DetalleReservaAdmin {
       const actualizado = await firstValueFrom(this.reservasRepo.retener(d.id, motivo.trim()));
       this.detalle.set(actualizado);
       this.inicializarFormularios(actualizado);
-      this.mensajeAccion.set('Reserva retenida para revisión manual.');
+      this.mostrarMensajeAccion('Reserva retenida para revisión manual.');
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo retener la reserva.'));
     } finally {
@@ -371,7 +406,7 @@ export class DetalleReservaAdmin {
         return;
       }
     } else if (!valores.confirmarSinAbono) {
-      this.errorAccion.set('Debes confirmar explícitamente que verificaste los movimientos y no hubo ningún abono.');
+      this.errorAccion.set('Marca la confirmación de que no hubo abono.');
       return;
     }
 
@@ -389,7 +424,7 @@ export class DetalleReservaAdmin {
             }
           : null
       }));
-      this.mensajeAccion.set(
+      this.mostrarMensajeAccion(
         valores.decision === 'CONFIRMAR'
           ? 'Caso resuelto: reserva confirmada y pago aprobado.'
           : 'Caso resuelto: reserva cancelada sin abono.'
@@ -409,7 +444,10 @@ export class DetalleReservaAdmin {
 
     const valores = this.cancelarForm.getRawValue();
     this.cancelarForm.controls.motivo.markAsTouched();
-    if (this.cancelarForm.controls.motivo.invalid) return;
+    if (this.cancelarForm.controls.motivo.invalid) {
+      this.errorAccion.set('Ingresa el motivo de cancelación.');
+      return;
+    }
 
     const motivo = valores.motivo.trim();
     const esRetenida = this.puedeCancelarRetenida();
@@ -423,15 +461,15 @@ export class DetalleReservaAdmin {
         return;
       }
     } else if (esRetenida && valores.tipoCancelacion === 'SIN_DEVOLUCION' && !valores.confirmarSinAbono) {
-      this.errorAccion.set('Debes confirmar que verificaste las cuentas y no ingresó ningún abono.');
+      this.errorAccion.set('Marca la confirmación de que no hubo abono.');
       return;
     }
 
     const textoConfirmacion = esRetenida
       ? valores.tipoCancelacion === 'CON_DEVOLUCION'
-        ? `Se cancelará la reserva #${d.id} y quedará pendiente una devolución por S/ ${Number(valores.montoDevolucion).toFixed(2)} para transferir manualmente.`
-        : `Se cancelará la reserva #${d.id} sin devolución porque no se verificó ningún abono.`
-      : this.politicaCancelacionConfirmada()?.resumen ?? `Se cancelará definitivamente la reserva #${d.id}.`;
+        ? `Devolución pendiente: S/ ${Number(valores.montoDevolucion).toFixed(2)}`
+        : `Reserva #${d.id} · Cancelación sin abono.`
+      : this.politicaCancelacionConfirmada()?.resumen ?? `Reserva #${d.id}`;
 
     const confirmado = await this.alertas.confirmar(
       `¿Cancelar la reserva #${d.id}?`,
@@ -449,16 +487,16 @@ export class DetalleReservaAdmin {
           motivo,
           movimiento: null
         }));
-        this.mensajeAccion.set('Reserva cancelada sin devolución (sin abono verificado).');
+        this.mostrarMensajeAccion('Reserva cancelada sin devolución (sin abono verificado).');
       } else {
         const res = await firstValueFrom(this.reservasRepo.cancelar(d.id, {
           motivo,
           montoDevolucion: esRetenida ? Number(Number(valores.montoDevolucion).toFixed(2)) : null
         }));
-        this.mensajeAccion.set(
+        this.mostrarMensajeAccion(
           res.requiereDevolucion && res.montoDevuelto !== null
-            ? `Reserva cancelada. Quedó registrada una devolución pendiente por S/ ${res.montoDevuelto.toFixed(2)} (${res.porcentajeAplicado}%) para transferir manualmente.`
-            : 'Reserva cancelada sin devolución (S/ 0.00).'
+            ? `Reserva cancelada · Devolución pendiente: S/ ${res.montoDevuelto.toFixed(2)}`
+            : 'Reserva cancelada · Sin devolución.'
         );
       }
       this.cargar();
@@ -469,6 +507,150 @@ export class DetalleReservaAdmin {
     }
   }
 
+  abrirModalDevolucion() {
+    const d = this.detalle();
+    if (!d || !this.puedeRegistrarDevolucion() || this.guardandoDevolucion()) return;
+    this.devolucionForm.reset({
+      metodoDevolucion: d.metodoPago,
+      cuentaOrigen: 'BCP_01',
+      referenciaOperacion: '',
+      destinoDevolucion: '',
+      observacion: ''
+    });
+    this.archivoDevolucion.set(null);
+    this.errorArchivoDevolucion.set('');
+    this.errorModalDevolucion.set('');
+    this.limpiarVistaPreviaDevolucion();
+    this.modalDevolucionAbierto.set(true);
+    this.mostrarDialogoDevolucion();
+  }
+
+  cerrarModalDevolucion() {
+    if (this.guardandoDevolucion()) return;
+    this.modalDevolucionAbierto.set(false);
+    this.limpiarVistaPreviaDevolucion();
+    this.ocultarDialogoDevolucion();
+  }
+
+  private mostrarDialogoDevolucion() {
+    const dialog = this.devolucionDialog()?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  private ocultarDialogoDevolucion() {
+    const dialog = this.devolucionDialog()?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+  }
+
+  onDialogCancel(event: Event) {
+    event.preventDefault();
+    this.cerrarModalDevolucion();
+  }
+
+  archivoDevolucionCambiado(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0] ?? null;
+    this.errorModalDevolucion.set('');
+    this.limpiarVistaPreviaDevolucion();
+
+    const error = validarArchivoImagen(archivo, 'el comprobante de devolución');
+    if (error) {
+      this.archivoDevolucion.set(null);
+      this.errorArchivoDevolucion.set(error);
+      return;
+    }
+
+    this.archivoDevolucion.set(archivo);
+    this.errorArchivoDevolucion.set('');
+    if (archivo) {
+      this.vistaPreviaDevolucionUrl.set(URL.createObjectURL(archivo));
+    }
+  }
+
+  async ejecutarRegistrarDevolucion() {
+    const d = this.detalle();
+    const dev = this.devolucionAdmin();
+    if (!d || !dev || !this.puedeRegistrarDevolucion() || this.guardandoDevolucion()) return;
+
+    this.errorModalDevolucion.set('');
+    this.devolucionForm.markAllAsTouched();
+
+    const archivo = this.archivoDevolucion();
+    const errorArchivo = validarArchivoImagen(archivo, 'el comprobante de devolución');
+    if (errorArchivo) {
+      this.errorArchivoDevolucion.set(errorArchivo);
+    }
+    if (this.devolucionForm.invalid || !archivo || errorArchivo) {
+      this.errorModalDevolucion.set('Completa los campos obligatorios y adjunta una imagen válida del comprobante.');
+      return;
+    }
+
+    const valores = this.devolucionForm.getRawValue();
+    const referencia = valores.referenciaOperacion.trim();
+    const destino = valores.destinoDevolucion.trim();
+    const observacion = valores.observacion.trim();
+
+    // Cerramos temporalmente el <dialog> nativo para que SweetAlert2 no quede oculto detrás de la Top Layer.
+    this.ocultarDialogoDevolucion();
+    const confirmado = await this.alertas.confirmar(
+      `¿Registrar devolución de la reserva #${d.id}?`,
+      `S/ ${dev.montoDevuelto.toFixed(2)} · ${this.etiquetasMetodo[valores.metodoDevolucion]} · Ref. ${referencia}`,
+      'Sí, registrar devolución'
+    );
+    this.mostrarDialogoDevolucion();
+    if (!confirmado) return;
+
+    this.guardandoDevolucion.set(true);
+    try {
+      await firstValueFrom(this.reservasRepo.completarDevolucion(d.id, {
+        metodoDevolucion: valores.metodoDevolucion,
+        cuentaOrigen: valores.cuentaOrigen,
+        referenciaOperacion: referencia,
+        destinoDevolucion: destino || null,
+        observacion: observacion || null
+      }, archivo));
+      this.guardandoDevolucion.set(false);
+      this.cerrarModalDevolucion();
+      this.mostrarMensajeAccion(`Devolución por S/ ${dev.montoDevuelto.toFixed(2)} registrada correctamente.`);
+      this.cargar();
+    } catch (err) {
+      this.errorModalDevolucion.set(mensajeErrorApi(err, 'No pudimos registrar la devolución.'));
+      this.guardandoDevolucion.set(false);
+    }
+  }
+
+  cerrarMensajeAccion() {
+    this.limpiarTimerMensaje();
+    this.mensajeAccion.set('');
+  }
+
+  private mostrarMensajeAccion(texto: string) {
+    // Muestra el aviso y lo oculta automáticamente a los 4 s para no recargar la pantalla.
+    this.limpiarTimerMensaje();
+    this.mensajeAccion.set(texto);
+    this.timerMensaje = setTimeout(() => {
+      this.mensajeAccion.set('');
+      this.timerMensaje = undefined;
+    }, 4000);
+  }
+
+  private limpiarTimerMensaje() {
+    if (this.timerMensaje) {
+      clearTimeout(this.timerMensaje);
+      this.timerMensaje = undefined;
+    }
+  }
+
   private limpiarEstadoParaCarga() {
     this.limpiarCliente();
     this.limpiarComprobante();
@@ -476,7 +658,7 @@ export class DetalleReservaAdmin {
     this.detalle.set(null);
     this.error.set('');
     this.noEncontrada.set(false);
-    this.mensajeAccion.set('');
+    this.cerrarMensajeAccion();
     this.errorAccion.set('');
     this.accionActiva.set(null);
   }
@@ -511,6 +693,14 @@ export class DetalleReservaAdmin {
     if (actual) {
       URL.revokeObjectURL(actual);
       this.comprobanteUrl.set(null);
+    }
+  }
+
+  private limpiarVistaPreviaDevolucion() {
+    const actual = this.vistaPreviaDevolucionUrl();
+    if (actual) {
+      URL.revokeObjectURL(actual);
+      this.vistaPreviaDevolucionUrl.set(null);
     }
   }
 

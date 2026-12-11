@@ -16,7 +16,7 @@
       </span>
       <div>
         <h1 id="detalle-reserva-admin-titulo">Detalle de reserva</h1>
-        <p class="admin-detail-subtitle">Consulta la información completa de la reserva, el pago y el comprobante enviado.</p>
+        <p class="admin-detail-subtitle">Información de la reserva, pago y comprobante.</p>
       </div>
     </div>
   </header>
@@ -45,7 +45,11 @@
     </div>
   } @else if (detalle(); as d) {
     @if (mensajeAccion()) {
-      <div class="save-success mb-3" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ mensajeAccion() }}</div>
+      <div class="save-success mb-3" role="status">
+        <i class="bi bi-check-circle" aria-hidden="true"></i>
+        <span>{{ mensajeAccion() }}</span>
+        <button type="button" aria-label="Cerrar aviso" (click)="cerrarMensajeAccion()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
     }
 
     @if (d.detalleAdministrativo?.motivoRetencion) {
@@ -70,6 +74,7 @@
         @if (puedeRetener()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'retener'" (click)="seleccionarAccion('retener')">Retener</button> }
         @if (puedeResolver()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'resolver'" (click)="seleccionarAccion('resolver')">Resolver caso</button> }
         @if (puedeCancelar()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'cancelar'" (click)="seleccionarAccion('cancelar')">Cancelar reserva</button> }
+        @if (puedeRegistrarDevolucion()) { <button type="button" class="refund-trigger-btn" (click)="abrirModalDevolucion()"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Registrar devolución</button> }
         <button type="button" [attr.aria-expanded]="historialAbierto()" aria-controls="historial-reserva-admin" (click)="historialAbierto.set(!historialAbierto()); historial.scrollIntoView({behavior: 'smooth', block: 'nearest'})"><i class="bi bi-clock-history" aria-hidden="true"></i> Ver historial</button>
       </div>
 
@@ -236,10 +241,10 @@
                   </div>
                 } @else {
                   <div class="cancel-warning">
-                    <p><strong>Advertencia obligatoria:</strong> Solo cancela si verificaste todas las cuentas y confirmas que <strong>no hubo ningún abono</strong> (ni parcial ni excedente) correspondiente a esta reserva.</p>
+                    <p><strong>Solo si no se recibió ningún abono.</strong></p>
                     <label class="d-flex align-items-center gap-2">
                       <input class="form-check-input" type="checkbox" formControlName="confirmarSinAbono">
-                      <span>Confirmo que no se recibió ningún abono para esta reserva.</span>
+                      <span>Confirmo que no hubo ningún abono.</span>
                     </label>
                   </div>
                 }
@@ -265,7 +270,7 @@
 
                     @if (cancelarForm.controls.tipoCancelacion.value === 'CON_DEVOLUCION') {
                       <div class="cancel-warning mb-3">
-                        <p class="mb-0">Usa esta opción si verificaste que ingresó dinero (completo, parcial o excedente) y no se brindará el servicio. Quedará registrada una <strong>devolución pendiente por el monto a devolver</strong> para transferir manualmente fuera del sistema.</p>
+                        <p class="mb-0">Se registrará una <strong>devolución pendiente</strong> por el monto indicado.</p>
                       </div>
                       <div class="mb-3">
                         <label class="form-label" for="can-monto">Monto a devolver (S/) <span>*</span></label>
@@ -273,10 +278,10 @@
                       </div>
                     } @else {
                       <div class="cancel-warning mb-3">
-                        <p><strong>Advertencia obligatoria:</strong> Solo cancela sin devolución si verificaste todas las cuentas y confirmas que <strong>no hubo ningún abono</strong> correspondiente a esta reserva.</p>
+                        <p><strong>Solo si no se recibió ningún abono.</strong></p>
                         <label class="d-flex align-items-center gap-2">
                           <input class="form-check-input" type="checkbox" formControlName="confirmarSinAbono">
-                          <span>Confirmo que no se recibió ningún abono para esta reserva.</span>
+                          <span>Confirmo que no hubo ningún abono.</span>
                         </label>
                       </div>
                     }
@@ -308,6 +313,25 @@
               <div class="form-save-error" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ errorAccion() }}</div>
             }
           </section>
+        } @else if (devolucionAdmin(); as dev) {
+          <div class="admin-refund-trigger">
+            <div>
+              <div class="admin-refund-heading-row">
+                <span class="admin-refund-title"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Devolución</span>
+                <span class="status-pill" [class]="claseDevolucion(dev.estado)">{{ dev.estado === 'COMPLETADA' ? 'Completada' : 'Pendiente' }}</span>
+              </div>
+              <small>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</small>
+            </div>
+            @if (dev.estado === 'PENDIENTE') {
+              <button class="btn btn-primary btn-sm" type="button" (click)="abrirModalDevolucion()">
+                <i class="bi bi-upload" aria-hidden="true"></i> Registrar devolución
+              </button>
+            } @else {
+              <button class="btn btn-outline-brand btn-sm" type="button" (click)="verDevolucionModal.abrir()">
+                <i class="bi bi-eye" aria-hidden="true"></i> Ver devolución
+              </button>
+            }
+          </div>
         } @else {
           <section class="admin-observation-section" aria-label="Observación del administrador">
             <h3><i class="bi bi-chat-left-dots" aria-hidden="true"></i> Observación del administrador</h3>
@@ -319,4 +343,82 @@
       </div>
     </vp-reserva-detalle-contenido>
   }
+
+  <dialog #devolucionDialog class="record-dialog" aria-labelledby="modal-devolucion-titulo" (cancel)="onDialogCancel($event)">
+    @if (detalle(); as d) {
+      @if (devolucionAdmin(); as dev) {
+        <div class="dialog-header">
+          <div>
+            <span class="management-eyebrow">REGISTRO DE REEMBOLSO</span>
+            <h2 id="modal-devolucion-titulo">Registrar devolución · Reserva #{{ d.id }}</h2>
+          </div>
+          <button class="dialog-close" type="button" aria-label="Cerrar modal" [disabled]="guardandoDevolucion()" (click)="cerrarModalDevolucion()">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <form class="dialog-body" [formGroup]="devolucionForm" (ngSubmit)="ejecutarRegistrarDevolucion()" novalidate>
+          <div class="refund-amount-banner">
+            <span>Monto a devolver (calculado automáticamente)</span>
+            <strong>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</strong>
+          </div>
+
+          <div class="editor-fields">
+            <div>
+              <label class="form-label" for="dev-metodo">Método de devolución <span>*</span></label>
+              <select class="form-select" id="dev-metodo" formControlName="metodoDevolucion">
+                @for (m of metodosPago; track m.valor) { <option [value]="m.valor">{{ m.etiqueta }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="dev-cuenta">Cuenta origen <span>*</span></label>
+              <select class="form-select" id="dev-cuenta" formControlName="cuentaOrigen">
+                @for (c of cuentasReceptoras; track c.valor) { <option [value]="c.valor">{{ c.etiqueta }}</option> }
+              </select>
+            </div>
+            <div class="field-wide">
+              <label class="form-label" for="dev-ref">Referencia de operación bancaria <span>*</span></label>
+              <input class="form-control" id="dev-ref" type="text" maxlength="100" placeholder="Ej. OP-2026-009182" formControlName="referenciaOperacion">
+              @if (devolucionForm.controls.referenciaOperacion.touched && devolucionForm.controls.referenciaOperacion.invalid) {
+                <p class="field-error" role="alert">Ingresa el número o referencia de la operación.</p>
+              }
+            </div>
+            <div class="field-wide">
+              <label class="form-label" for="dev-destino">Destino donde se depositó (opcional, máx. 120)</label>
+              <input class="form-control" id="dev-destino" type="text" maxlength="120" placeholder="Ej. Yape 999***111 o BCP ****4321" formControlName="destinoDevolucion">
+            </div>
+            <div class="field-wide">
+              <label class="form-label" for="dev-obs">Observación interna (opcional, máx. 500)</label>
+              <textarea class="form-control" id="dev-obs" rows="2" maxlength="500" placeholder="Nota adicional sobre la transferencia..." formControlName="observacion"></textarea>
+            </div>
+            <div class="field-wide">
+              <label class="form-label" for="dev-comprobante">Comprobante de devolución (JPG, PNG o WebP, máx. 5 MB) <span>*</span></label>
+              <input class="form-control" id="dev-comprobante" type="file" accept="image/jpeg,image/png,image/webp" (change)="archivoDevolucionCambiado($event)">
+              @if (errorArchivoDevolucion()) {
+                <p class="field-error" role="alert">{{ errorArchivoDevolucion() }}</p>
+              }
+              @if (vistaPreviaDevolucionUrl()) {
+                <div class="refund-upload-preview mt-2">
+                  <img [src]="vistaPreviaDevolucionUrl()" alt="Vista previa del comprobante de devolución">
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (errorModalDevolucion()) {
+            <div class="form-save-error mt-3" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ errorModalDevolucion() }}</div>
+          }
+
+          <div class="dialog-footer">
+            <button class="btn btn-outline-brand" type="button" [disabled]="guardandoDevolucion()" (click)="cerrarModalDevolucion()">Cancelar</button>
+            <button class="btn btn-primary" type="submit" [disabled]="guardandoDevolucion()">
+              @if (guardandoDevolucion()) { Registrando… } @else { Confirmar devolución }
+            </button>
+          </div>
+        </form>
+      }
+    }
+  </dialog>
+
+  <vp-devolucion-detalle-modal #verDevolucionModal [reservaId]="detalle()?.id ?? 0" [devolucion]="devolucionAdmin()" [esAdmin]="true" />
 </section>

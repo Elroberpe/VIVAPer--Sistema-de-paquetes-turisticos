@@ -1,0 +1,64 @@
+<dialog #dialog class="devolucion-detalle-dialog" aria-labelledby="modal-devolucion-detalle-titulo" (cancel)="onCancel($event)">
+  @if (devolucion(); as dev) {
+    @if (dev.estado === 'COMPLETADA') {
+      <div class="devolucion-dialog-header">
+        <div class="devolucion-dialog-title-row">
+          <h2 id="modal-devolucion-detalle-titulo">Devolución</h2>
+          <span class="devolucion-status-badge">Completada</span>
+        </div>
+        <button class="devolucion-dialog-close" type="button" aria-label="Cerrar modal" (click)="cerrar()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="devolucion-dialog-body">
+        <dl class="devolucion-summary-list">
+          <div><dt>Monto devuelto:</dt><dd><strong>{{ dev.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</strong></dd></div>
+          @if (devolucionAdmin(); as admin) {
+            <div><dt>Solicitada el:</dt><dd>{{ admin.fechaSolicitud | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+          }
+          @if (dev.metodoDevolucion) {
+            <div><dt>Método:</dt><dd>{{ etiquetasMetodo[dev.metodoDevolucion] }}</dd></div>
+          }
+          @if (devolucionAdmin(); as admin) {
+            @if (admin.cuentaOrigen) {
+              <div><dt>Cuenta origen:</dt><dd>{{ etiquetasCuenta[admin.cuentaOrigen] }}</dd></div>
+            }
+            @if (admin.referenciaOperacion) {
+              <div><dt>Referencia:</dt><dd>{{ admin.referenciaOperacion }}</dd></div>
+            }
+          }
+          @if (dev.destinoDevolucion) {
+            <div><dt>Destino:</dt><dd>{{ dev.destinoDevolucion }}</dd></div>
+          }
+          @if (dev.fechaDevolucion) {
+            <div><dt>Fecha de devolución:</dt><dd>{{ dev.fechaDevolucion | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+          }
+        </dl>
+
+        @if (dev.tieneComprobante) {
+          <div class="devolucion-receipt">
+            <span class="devolucion-receipt-label">Comprobante de devolución</span>
+            @if (cargandoComprobante()) {
+              <p class="mt-2 mb-0" role="status">Cargando comprobante…</p>
+            } @else if (errorComprobante()) {
+              <p class="devolucion-field-error" role="alert">{{ errorComprobante() }}</p>
+              <button class="btn btn-outline-brand btn-sm mt-2" type="button" (click)="cargarComprobante()">Reintentar</button>
+            } @else if (comprobanteUrl()) {
+              <div class="devolucion-receipt-stage">
+                <a class="devolucion-receipt-expand" [href]="comprobanteUrl()" target="_blank" rel="noopener" aria-label="Abrir comprobante de devolución en tamaño completo" title="Ampliar comprobante">
+                  <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
+                </a>
+                <img class="devolucion-receipt-preview" [src]="comprobanteUrl()" [alt]="'Comprobante de devolución de la reserva #' + reservaId()">
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="devolucion-dialog-footer">
+        <button class="btn btn-primary" type="button" (click)="cerrar()">Cerrar</button>
+      </div>
+    }
+  }
+</dialog>
