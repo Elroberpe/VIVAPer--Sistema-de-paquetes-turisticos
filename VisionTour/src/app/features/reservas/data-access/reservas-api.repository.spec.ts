@@ -59,4 +59,42 @@ describe('Contrato HTTP de ReservasApiRepository', () => {
     expect(retener.request.body).toEqual({ motivo: 'Posible abono parcial' });
     retener.flush({ id: 51 });
   });
+
+  it('envía filtro estadoDevolucion, completa devolución con FormData y descarga comprobante Blob', async () => {
+    repo.listarReservasAdmin(undefined, 0, 10, 'PENDIENTE').subscribe();
+    const filtro = http.expectOne(r => r.url === '/api/reservas');
+    expect(filtro.request.params.get('estado')).toBeNull();
+    expect(filtro.request.params.get('estadoDevolucion')).toBe('PENDIENTE');
+    filtro.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+
+    const datos = {
+      metodoDevolucion: 'YAPE' as const,
+      cuentaOrigen: 'BCP_01' as const,
+      referenciaOperacion: 'DEV-001',
+      destinoDevolucion: 'Yape 999***111',
+      observacion: 'Transferencia confirmada'
+    };
+    const comprobante = new File(['img'], 'devolucion.png', { type: 'image/png' });
+
+    repo.completarDevolucion(51, datos, comprobante).subscribe();
+    const req = http.expectOne('/api/reservas/51/devolucion/completar');
+    expect(req.request.method).toBe('PATCH');
+    const form = req.request.body as FormData;
+    const blob = form.get('datos') as Blob;
+    expect(blob.type).toBe('application/json');
+    const texto = await new Promise<string>(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(JSON.parse(texto)).toEqual(datos);
+    expect(form.get('comprobante')).toBe(comprobante);
+    req.flush({ id: 1, estado: 'COMPLETADA' });
+
+    repo.obtenerComprobanteDevolucionBlob(51).subscribe();
+    const img = http.expectOne('/api/reservas/51/devolucion/comprobante');
+    expect(img.request.method).toBe('GET');
+    expect(img.request.responseType).toBe('blob');
+    img.flush(new Blob(['ok'], { type: 'image/png' }));
+  });
 });

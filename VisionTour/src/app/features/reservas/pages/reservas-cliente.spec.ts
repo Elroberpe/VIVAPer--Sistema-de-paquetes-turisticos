@@ -212,4 +212,47 @@ describe('Módulo Cliente — Mis Reservas', () => {
     expect(harness.routeNativeElement!.querySelector('.itinerary-list')).toBeNull();
     http.expectNone(r => r.url.startsWith('/api/public/paquetes'));
   });
+
+  it('muestra la devolución completada y descarga su comprobante en el detalle del cliente', async () => {
+    sesionActual = { usuarioId: '7', nombre: 'Luis', correo: 'luis@example.test', rol: 'Cliente', expiraEn: Date.now() + 900000 };
+    await TestBed.inject(AuthSessionService).restaurar();
+
+    const createSpy = vi.spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:pago-1')
+      .mockReturnValueOnce('blob:devolucion-1');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    harness = await RouterTestingHarness.create('/mis-reservas/51');
+    http.expectOne('/api/reservas/51').flush({
+      ...detalleObservado,
+      estadoReserva: 'CANCELADA',
+      estadoPago: 'APROBADO',
+      permiteReenvio: false,
+      motivoObservacion: null,
+      resultadoCierre: 'CON_DEVOLUCION',
+      devolucion: {
+        id: 9,
+        estado: 'COMPLETADA',
+        montoDevuelto: 560,
+        metodoDevolucion: 'YAPE',
+        destinoDevolucion: 'Yape 999***222',
+        fechaDevolucion: '2026-12-26T12:00:00',
+        tieneComprobante: true
+      }
+    });
+    await renderizar();
+
+    http.expectOne('/api/reservas/51/comprobante').flush(new Blob(['pago'], { type: 'image/png' }));
+    const devImgReq = http.expectOne('/api/reservas/51/devolucion/comprobante');
+    expect(devImgReq.request.responseType).toBe('blob');
+    devImgReq.flush(new Blob(['dev'], { type: 'image/png' }));
+    await renderizar();
+
+    expect(createSpy).toHaveBeenCalledTimes(2);
+    expect(harness.routeNativeElement!.textContent).toContain('Devolución realizada');
+    expect(harness.routeNativeElement!.textContent).toContain('Yape 999***222');
+    expect(harness.routeNativeElement!.querySelector('.client-refund-preview')?.getAttribute('src')).toBe('blob:devolucion-1');
+    harness.fixture.destroy();
+    expect(revokeSpy).toHaveBeenCalledWith('blob:devolucion-1');
+  });
 });
