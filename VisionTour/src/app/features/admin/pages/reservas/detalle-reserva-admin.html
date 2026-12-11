@@ -69,6 +69,7 @@
         @if (puedeObservar()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'observar'" (click)="seleccionarAccion('observar')">Observar</button> }
         @if (puedeRetener()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'retener'" (click)="seleccionarAccion('retener')">Retener</button> }
         @if (puedeResolver()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'resolver'" (click)="seleccionarAccion('resolver')">Resolver caso</button> }
+        @if (puedeCancelar()) { <button type="button" [attr.aria-pressed]="accionActiva() === 'cancelar'" (click)="seleccionarAccion('cancelar')">Cancelar reserva</button> }
         <button type="button" [attr.aria-expanded]="historialAbierto()" aria-controls="historial-reserva-admin" (click)="historialAbierto.set(!historialAbierto()); historial.scrollIntoView({behavior: 'smooth', block: 'nearest'})"><i class="bi bi-clock-history" aria-hidden="true"></i> Ver historial</button>
       </div>
 
@@ -142,7 +143,7 @@
       </div>
 
       <div reserva-pago-acciones>
-        @if (puedeAprobar() || puedeObservar() || puedeRetener() || puedeResolver()) {
+        @if (accionActiva() && (puedeAprobar() || puedeObservar() || puedeRetener() || puedeResolver() || puedeCancelar())) {
           <section class="detail-section actions-panel">
             @if (accionActiva() === 'observar' && puedeObservar()) {
               <h3><i class="bi bi-chat-left-dots" aria-hidden="true"></i> Observación del administrador</h3>
@@ -244,6 +245,61 @@
                 }
 
                   <button class="btn btn-primary mt-3" type="submit" [disabled]="procesando()">Aplicar resolución (v{{ d.numeroVersion }})</button>
+                </form>
+              }
+
+              @if (accionActiva() === 'cancelar' && puedeCancelar()) {
+                <form class="action-form" [formGroup]="cancelarForm" (ngSubmit)="ejecutarCancelar()" novalidate>
+                  @if (puedeCancelarRetenida()) {
+                    <div class="mb-3">
+                      <span class="form-label d-block">Tipo de cancelación <span>*</span></span>
+                      <div class="d-flex flex-wrap gap-3">
+                        <label class="d-flex align-items-center gap-2">
+                          <input type="radio" formControlName="tipoCancelacion" value="CON_DEVOLUCION"> Cancelar con devolución (hubo abono)
+                        </label>
+                        <label class="d-flex align-items-center gap-2">
+                          <input type="radio" formControlName="tipoCancelacion" value="SIN_DEVOLUCION"> Cancelar sin devolución (sin abono)
+                        </label>
+                      </div>
+                    </div>
+
+                    @if (cancelarForm.controls.tipoCancelacion.value === 'CON_DEVOLUCION') {
+                      <div class="cancel-warning mb-3">
+                        <p class="mb-0">Usa esta opción si verificaste que ingresó dinero (completo, parcial o excedente) y no se brindará el servicio. Quedará registrada una <strong>devolución pendiente por el 100% del monto recibido</strong> para transferir manualmente fuera del sistema.</p>
+                      </div>
+                      <div class="mb-3">
+                        <label class="form-label" for="can-monto">Monto real recibido (S/) <span>*</span></label>
+                        <input class="form-control" id="can-monto" type="number" step="0.01" min="0.01" formControlName="montoRecibido">
+                      </div>
+                    } @else {
+                      <div class="cancel-warning mb-3">
+                        <p><strong>Advertencia obligatoria:</strong> Solo cancela sin devolución si verificaste todas las cuentas y confirmas que <strong>no hubo ningún abono</strong> correspondiente a esta reserva.</p>
+                        <label class="d-flex align-items-center gap-2">
+                          <input class="form-check-input" type="checkbox" formControlName="confirmarSinAbono">
+                          <span>Confirmo que no se recibió ningún abono para esta reserva.</span>
+                        </label>
+                      </div>
+                    }
+                  } @else if (politicaCancelacionConfirmada(); as politica) {
+                    <div class="cancel-warning mb-3" role="status">
+                      <p class="mb-0"><strong>Política de cancelación:</strong> {{ politica.resumen }}</p>
+                    </div>
+                  }
+
+                  <div class="mb-3">
+                    <label class="form-label" for="can-motivo">Motivo de cancelación (máx. 500) <span>*</span></label>
+                    <textarea class="form-control" id="can-motivo" rows="3" maxlength="500" placeholder="Registra el motivo de cancelación..." formControlName="motivo"></textarea>
+                  </div>
+
+                  <button class="btn btn-primary mt-2" type="submit" [disabled]="procesando()">
+                    @if (puedeCancelarRetenida() && cancelarForm.controls.tipoCancelacion.value === 'CON_DEVOLUCION') {
+                      Cancelar con devolución
+                    } @else if (puedeCancelarRetenida()) {
+                      Cancelar sin devolución
+                    } @else {
+                      Cancelar reserva
+                    }
+                  </button>
                 </form>
               }
             }
