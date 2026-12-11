@@ -20,10 +20,11 @@
 
     <div class="records-toolbar">
       <div class="status-tabs" aria-label="Filtrar por estado de reserva">
-        <button type="button" [class.active]="estadoFiltro() === undefined" (click)="filtrarEstado('')">Todas</button>
+        <button type="button" [class.active]="estadoFiltro() === undefined && estadoDevolucionFiltro() === undefined" (click)="filtrarEstado('')">Todas</button>
         @for (est of estadosFiltro; track est) {
-          <button type="button" [class.active]="estadoFiltro() === est" (click)="filtrarEstado(est)">{{ etiquetasReserva[est] }}</button>
+          <button type="button" [class.active]="estadoFiltro() === est && estadoDevolucionFiltro() === undefined" (click)="filtrarEstado(est)">{{ etiquetasReserva[est] }}</button>
         }
+        <button type="button" [class.active]="estadoDevolucionFiltro() === 'PENDIENTE'" (click)="filtrarDevolucion('PENDIENTE')">Pendiente de devolución</button>
       </div>
       <div class="search-and-filters">
         <button class="filter-button" type="button" (click)="limpiar()">Limpiar</button>
@@ -68,6 +69,11 @@
                 <td>
                   @if (r.requiereRevisionManual) {
                     <span class="manual-indicator"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
+                  } @else if (r.estadoDevolucion) {
+                    <span class="status-pill" [class]="claseDevolucion(r.estadoDevolucion)">
+                      <i class="bi" [class]="r.estadoDevolucion === 'COMPLETADA' ? 'bi-check2-circle' : 'bi-arrow-return-left'" aria-hidden="true"></i>
+                      {{ etiquetasDevolucion[r.estadoDevolucion] }}
+                    </span>
                   } @else {
                     <span class="secondary-cell">Ordinaria</span>
                   }
