@@ -11,6 +11,9 @@
         <div class="reservation-date">
           <small>Fecha de reserva: {{ r.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small>
           <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+          @if (estadoDevolucionHeader(); as estDev) {
+            <span class="status-badge" [class]="claseDevolucion(estDev)">Devolución: {{ estDev === 'COMPLETADA' ? 'Completada' : 'Pendiente' }}</span>
+          }
         </div>
       } @else {
         <strong>Reserva #{{ r.id }}</strong>
@@ -20,6 +23,9 @@
     @if (!vistaCliente()) {
       <span class="status-badge" [class]="claseReserva(r.estadoReserva)">{{ etiquetasReserva[r.estadoReserva] }}</span>
       <span class="status-badge" [class]="clasePago(r.estadoPago)">Pago: {{ etiquetasPago[r.estadoPago] }}</span>
+      @if (estadoDevolucionHeader(); as estDev) {
+        <span class="status-badge" [class]="claseDevolucion(estDev)">Devolución: {{ estDev === 'COMPLETADA' ? 'Completada' : 'Pendiente' }}</span>
+      }
     }
   </div>
   <ng-content select="[reserva-acciones-cabecera]" />
