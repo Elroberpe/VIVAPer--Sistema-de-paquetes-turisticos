@@ -9,6 +9,64 @@
   } @else if (estado().destino; as destino) {
     <header class="destination-heading"><span class="eyebrow"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ destino.ubicacion }}</span><h1 class="page-heading">{{ destino.nombre }}</h1><p class="page-description">{{ destino.subtitulo }}</p></header>
     <vp-destino-imagen class="destination-detail-image" [url]="destino.imagenUrl" [nombre]="destino.nombre" />
-    <div class="destination-content"><h2>Descubre {{ destino.nombre }}</h2><p class="destination-description">{{ destino.descripcion }}</p><div class="destination-links"><a class="btn btn-primary" routerLink="/paquetes">Ver todas las experiencias <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a><a class="text-link" routerLink="/destinos">Volver a destinos <i class="bi bi-arrow-left" aria-hidden="true"></i></a></div></div>
+    <div class="destination-content">
+      <h2>Descubre {{ destino.nombre }}</h2>
+      <p class="destination-description">{{ destino.descripcion }}</p>
+    </div>
+
+    <section class="destination-packages" aria-labelledby="destino-paquetes-titulo" [attr.aria-busy]="estadoPaquetes().cargando">
+      <div class="destination-packages-header">
+        <div>
+          <span class="eyebrow">PAQUETES EN ESTE DESTINO</span>
+          <h2 id="destino-paquetes-titulo">Paquetes disponibles en {{ destino.nombre }}</h2>
+        </div>
+        @if (!estadoPaquetes().cargando && !estadoPaquetes().error && estadoPaquetes().datos.totalElements > 0) {
+          <a class="text-link" routerLink="/paquetes" [queryParams]="{ destinoId: destino.idDestino }">
+            Filtrar en catálogo <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+          </a>
+        }
+      </div>
+
+      @if (estadoPaquetes().cargando) {
+        <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando paquetes disponibles…</div>
+      } @else if (estadoPaquetes().error) {
+        <div class="empty-state" role="alert">
+          <i class="bi bi-wifi-off" aria-hidden="true"></i>
+          <h3>No pudimos cargar los paquetes de este destino.</h3>
+          <p>{{ estadoPaquetes().error }}</p>
+          <button class="btn btn-primary" type="button" (click)="reintentarPaquetes()">Reintentar</button>
+        </div>
+      } @else if (paquetes().length === 0) {
+        <div class="empty-state">
+          <i class="bi bi-suitcase-lg" aria-hidden="true"></i>
+          <h3>Este destino aún no tiene paquetes publicados.</h3>
+          <p>Puedes seguir explorando otras experiencias disponibles en el Perú.</p>
+          <a class="btn btn-primary" routerLink="/paquetes">Explorar otras experiencias</a>
+        </div>
+      } @else {
+        <div class="row g-4">
+          @for (paquete of paquetes(); track paquete.id) {
+            <div class="col-md-6 col-xl-4">
+              <vp-paquete-card [paquete]="paquete" [contexto]="{ destinoId: destino.idDestino }" />
+            </div>
+          }
+        </div>
+
+        @if (estadoPaquetes().datos.totalPages > 1) {
+          <div class="destination-pagination">
+            <span>Mostrando <strong>{{ inicioPaquetes() }}–{{ finPaquetes() }}</strong> de <strong>{{ estadoPaquetes().datos.totalElements }}</strong></span>
+            <nav class="pagination-controls" aria-label="Paginación de paquetes del destino">
+              <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="estadoPaquetes().datos.page === 0" (click)="irPaginaPaquetes(estadoPaquetes().datos.page - 1)">Anterior</button>
+              <span aria-current="page">{{ estadoPaquetes().datos.page + 1 }} de {{ estadoPaquetes().datos.totalPages }}</span>
+              <button type="button" class="btn btn-outline-brand btn-sm" [disabled]="estadoPaquetes().datos.page + 1 >= estadoPaquetes().datos.totalPages" (click)="irPaginaPaquetes(estadoPaquetes().datos.page + 1)">Siguiente</button>
+            </nav>
+          </div>
+        }
+      }
+
+      <div class="destination-footer-nav">
+        <a class="text-link" routerLink="/destinos"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a destinos</a>
+      </div>
+    </section>
   }
 </section>

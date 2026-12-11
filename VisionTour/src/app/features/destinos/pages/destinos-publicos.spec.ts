@@ -14,9 +14,14 @@ import { Destinos } from './destinos';
 import { DetalleDestino } from './detalle-destino';
 
 const url = '/api/public/destinos';
+const urlPaquetes = '/api/public/paquetes';
 const destino: Destino = {
   idDestino: 37, nombre: 'Destino real del norte', ubicacion: 'Piura, Perú', subtitulo: 'Una nueva experiencia',
   descripcion: 'Conoce los paisajes del norte.\nDisfruta de su cultura.', imagenUrl: null, estado: true
+};
+const paquetePublicado = {
+  id: 101, nombre: 'Playas del Norte Clásico', subtitulo: 'Sol y gastronomía', destino: 'Destino real del norte',
+  precio: 650, duracionDias: 3, duracionNoches: 2, imagenPrincipal: '/api/paquetes/101/imagen', estado: 'PUBLICADO' as const
 };
 
 describe('Destinos para visitantes', () => {
@@ -44,6 +49,21 @@ describe('Destinos para visitantes', () => {
     let request!: TestRequest;
     await vi.waitFor(() => { request = http.expectOne(ruta); });
     return request;
+  }
+  async function responderPaquetesDestino(destinoId: number, content = [paquetePublicado], page = 0, totalElements = content.length, totalPages = totalElements ? Math.ceil(totalElements / 6) : 0) {
+    let req!: TestRequest;
+    await vi.waitFor(() => {
+      req = http.expectOne(r =>
+        r.url === urlPaquetes &&
+        r.params.get('destinoId') === String(destinoId) &&
+        r.params.get('page') === String(page) &&
+        r.params.get('size') === '6'
+      );
+    });
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush({ content, page, size: 6, totalElements, totalPages });
+    await renderizar();
+    return req;
   }
 
   it('muestra el listado público real sin sesión, con imagen alternativa y enlaces al detalle', async () => {
@@ -94,14 +114,17 @@ describe('Destinos para visitantes', () => {
     const request = await tomar(`${url}/37`);
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(destino); await renderizar();
+    await responderPaquetesDestino(37);
     expect(TestBed.inject(Router).url).toBe('/destinos/37');
     expect(harness.routeNativeElement!.querySelector('vp-header')).not.toBeNull();
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(destino.nombre);
     expect(harness.routeNativeElement!.textContent).toContain(destino.ubicacion);
     expect(harness.routeNativeElement!.textContent).toContain(destino.subtitulo);
     expect(harness.routeNativeElement!.querySelector('.destination-description')?.textContent).toBe(destino.descripcion);
-    expect(harness.routeNativeElement!.querySelector('.destination-links a')?.getAttribute('href')).toBe('/paquetes');
-    expect(harness.routeNativeElement!.querySelector('.destination-links a.text-link')?.getAttribute('href')).toBe('/destinos');
+    expect(harness.routeNativeElement!.querySelector('.destination-packages-header a.text-link')?.getAttribute('href')).toBe('/paquetes?destinoId=37');
+    expect(harness.routeNativeElement!.querySelector('.destination-footer-nav a.text-link')?.getAttribute('href')).toBe('/destinos');
+    expect(harness.routeNativeElement!.querySelectorAll('vp-paquete-card')).toHaveLength(1);
+    expect(harness.routeNativeElement!.textContent).toContain(paquetePublicado.nombre);
   });
 
   it('abre un detalle por enlace directo sin consultar el listado ni requerir sesión', async () => {
@@ -109,6 +132,7 @@ describe('Destinos para visitantes', () => {
     const request = http.expectOne(`${url}/37`);
     expect(request.request.method).toBe('GET');
     request.flush(destino); await renderizar();
+    await responderPaquetesDestino(37, []);
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(destino.nombre);
     http.expectNone(url);
     http.expectNone('/api/admin/destinos/37');
@@ -118,16 +142,17 @@ describe('Destinos para visitantes', () => {
     await abrir(`/destinos/${id}`);
     await renderizar();
     expect(harness.routeNativeElement!.textContent).toContain('Destino no disponible');
-    http.expectNone(r => r.url.startsWith(url));
+    http.expectNone(r => r.url.startsWith(url) || r.url === urlPaquetes);
   });
 
-  it('trata un destino inexistente o inactivo como no disponible sin buscar datos administrativos', async () => {
+  it('trata un destino inexistente o inactivo como no disponible sin buscar datos administrativos ni paquetes', async () => {
     await abrir('/destinos/37');
     http.expectOne(`${url}/37`).flush({ codigo: 'RECURSO_NO_ENCONTRADO' }, { status: 404, statusText: 'Not Found' });
     await renderizar();
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toContain('Destino no disponible');
     expect(harness.routeNativeElement!.querySelector('.empty-state a')?.getAttribute('href')).toBe('/destinos');
     http.expectNone('/api/admin/destinos/37');
+    http.expectNone(r => r.url === urlPaquetes);
   });
 
   it('reintenta el detalle ante un error temporal', async () => {
@@ -138,6 +163,7 @@ describe('Destinos para visitantes', () => {
     const pagina = harness.routeDebugElement!.query(By.directive(DetalleDestino)).componentInstance as DetalleDestino;
     pagina.reintentar();
     http.expectOne(`${url}/37`).flush(destino); await renderizar();
+    await responderPaquetesDestino(37, []);
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe(destino.nombre);
   });
 
@@ -148,7 +174,61 @@ describe('Destinos para visitantes', () => {
     expect(anterior.cancelled).toBe(true);
     http.expectOne(`${url}/38`).flush({ ...destino, idDestino: 38, nombre: 'Otro destino' });
     await renderizar();
+    await responderPaquetesDestino(38, []);
     expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toBe('Otro destino');
+  });
+
+  it('muestra paquetes publicados del destino con paginación de 6 por página (CA-CD02-02)', async () => {
+    await abrir('/destinos/37');
+    http.expectOne(`${url}/37`).flush(destino); await renderizar();
+    const seisPaquetes = Array.from({ length: 6 }, (_, i) => ({
+      ...paquetePublicado, id: 100 + i, nombre: `Experiencia Norte ${i + 1}`
+    }));
+    await responderPaquetesDestino(37, seisPaquetes, 0, 8, 2);
+
+    const contenido = harness.routeNativeElement!;
+    expect(contenido.querySelectorAll('vp-paquete-card')).toHaveLength(6);
+    expect(contenido.querySelector('.destination-pagination')?.textContent).toContain('1–6');
+    expect(contenido.querySelector('.destination-pagination')?.textContent).toContain('1 de 2');
+
+    const botones = Array.from(contenido.querySelectorAll<HTMLButtonElement>('.destination-pagination button'));
+    botones[1].click(); // Siguiente
+    const dosPaquetes = [
+      { ...paquetePublicado, id: 106, nombre: 'Experiencia Norte 7' },
+      { ...paquetePublicado, id: 107, nombre: 'Experiencia Norte 8' }
+    ];
+    await responderPaquetesDestino(37, dosPaquetes, 1, 8, 2);
+    expect(contenido.querySelectorAll('vp-paquete-card')).toHaveLength(2);
+    expect(contenido.querySelector('.destination-pagination')?.textContent).toContain('7–8');
+    expect(contenido.querySelector('.destination-pagination')?.textContent).toContain('2 de 2');
+  });
+
+  it('conserva visible el destino e informa cuando no tiene paquetes publicados (CA-CD02-03)', async () => {
+    await abrir('/destinos/37');
+    http.expectOne(`${url}/37`).flush(destino); await renderizar();
+    await responderPaquetesDestino(37, []);
+
+    const contenido = harness.routeNativeElement!;
+    expect(contenido.querySelector('h1')?.textContent).toBe(destino.nombre);
+    expect(contenido.querySelector('.destination-description')?.textContent).toBe(destino.descripcion);
+    expect(contenido.querySelectorAll('vp-paquete-card')).toHaveLength(0);
+    expect(contenido.textContent).toContain('Este destino aún no tiene paquetes publicados');
+  });
+
+  it('conserva visible el destino si falla la carga de paquetes y permite reintentar', async () => {
+    await abrir('/destinos/37');
+    http.expectOne(`${url}/37`).flush(destino); await renderizar();
+    let reqError!: TestRequest;
+    await vi.waitFor(() => { reqError = http.expectOne(r => r.url === urlPaquetes && r.params.get('destinoId') === '37'); });
+    reqError.flush({}, { status: 500, statusText: 'Server Error' });
+    await renderizar();
+
+    const contenido = harness.routeNativeElement!;
+    expect(contenido.querySelector('h1')?.textContent).toBe(destino.nombre);
+    expect(contenido.textContent).toContain('No pudimos cargar los paquetes de este destino');
+    contenido.querySelector<HTMLButtonElement>('.destination-packages .empty-state button')!.click();
+    await responderPaquetesDestino(37);
+    expect(contenido.querySelectorAll('vp-paquete-card')).toHaveLength(1);
   });
 
   it('vuelve a consultar al regresar al catálogo y deja de mostrar un destino desactivado', async () => {
