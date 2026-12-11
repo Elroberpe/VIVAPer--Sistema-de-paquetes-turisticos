@@ -492,12 +492,21 @@ describe('Panel Admin — Reservas y Pagos', () => {
       }
     });
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
+    // El comprobante de devolución se descarga al abrir el modal "Ver devolución".
+    http.expectNone('/api/reservas/51/devolucion/comprobante');
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('Devolución: Completada');
+    const botonVer = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.admin-refund-trigger button');
+    expect(botonVer?.textContent).toContain('Ver devolución');
+    botonVer!.click();
+    await renderizar();
+
     const reqImgDev = http.expectOne('/api/reservas/51/devolucion/comprobante');
     expect(reqImgDev.request.responseType).toBe('blob');
     reqImgDev.flush(new Blob(['constancia'], { type: 'image/png' }));
     await renderizar();
 
-    expect(harness.routeNativeElement!.textContent).toContain('Devolución completada');
     expect(harness.routeNativeElement!.textContent).toContain('OP-DEV-900');
   });
 });

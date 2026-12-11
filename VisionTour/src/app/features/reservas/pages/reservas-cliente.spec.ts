@@ -243,15 +243,28 @@ describe('Módulo Cliente — Mis Reservas', () => {
     await renderizar();
 
     http.expectOne('/api/reservas/51/comprobante').flush(new Blob(['pago'], { type: 'image/png' }));
+    // El comprobante de devolución se descarga solo al abrir el modal.
+    http.expectNone('/api/reservas/51/devolucion/comprobante');
+    await renderizar();
+
+    expect(harness.routeNativeElement!.textContent).toContain('Devolución: Completada');
+    const botonVer = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.client-refund-trigger button');
+    expect(botonVer).toBeTruthy();
+    botonVer!.click();
+    await renderizar();
+
     const devImgReq = http.expectOne('/api/reservas/51/devolucion/comprobante');
     expect(devImgReq.request.responseType).toBe('blob');
     devImgReq.flush(new Blob(['dev'], { type: 'image/png' }));
     await renderizar();
 
     expect(createSpy).toHaveBeenCalledTimes(2);
-    expect(harness.routeNativeElement!.textContent).toContain('Devolución realizada');
+    expect(harness.routeNativeElement!.querySelector('dialog.devolucion-detalle-dialog')?.hasAttribute('open')).toBe(true);
+    expect(harness.routeNativeElement!.querySelector('#modal-devolucion-detalle-titulo')?.textContent).toContain('Devolución');
     expect(harness.routeNativeElement!.textContent).toContain('Yape 999***222');
-    expect(harness.routeNativeElement!.querySelector('.client-refund-preview')?.getAttribute('src')).toBe('blob:devolucion-1');
+    // Verifica que campos internos de admin no se filtren en la vista del cliente.
+    expect(harness.routeNativeElement!.textContent).not.toContain('Cuenta origen');
+    expect(harness.routeNativeElement!.querySelector('.devolucion-receipt-preview')?.getAttribute('src')).toBe('blob:devolucion-1');
     harness.fixture.destroy();
     expect(revokeSpy).toHaveBeenCalledWith('blob:devolucion-1');
   });
