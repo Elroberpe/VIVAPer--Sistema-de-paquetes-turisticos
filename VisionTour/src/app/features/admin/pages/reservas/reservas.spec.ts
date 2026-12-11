@@ -416,7 +416,6 @@ describe('Panel Admin — Reservas y Pagos', () => {
   });
 
   it('permite completar una devolución pendiente desde el modal y cargar luego su comprobante', async () => {
-    vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockResolvedValue(true);
     const pagina = await abrirDetalle(51);
     const detallePendienteDevolucion: ReservaDetalleResponse = {
       ...detallePendiente,
@@ -448,8 +447,16 @@ describe('Panel Admin — Reservas y Pagos', () => {
     http.expectOne(r => r.url === '/api/reservas/51/comprobante').flush(new Blob(['recibo']));
     await renderizar();
 
+    const dialog = harness.routeNativeElement!.querySelector<HTMLDialogElement>('dialog.record-dialog')!;
+    // Verificamos que el <dialog> se oculte antes de abrir SweetAlert2 (evita bloqueo por Top Layer).
+    vi.spyOn(TestBed.inject(AlertasService), 'confirmar').mockImplementation(async () => {
+      expect(dialog.hasAttribute('open')).toBe(false);
+      return true;
+    });
+
     expect(pagina.puedeRegistrarDevolucion()).toBe(true);
     pagina.abrirModalDevolucion();
+    expect(dialog.hasAttribute('open')).toBe(true);
     pagina.devolucionForm.patchValue({
       metodoDevolucion: 'YAPE',
       cuentaOrigen: 'BCP_01',

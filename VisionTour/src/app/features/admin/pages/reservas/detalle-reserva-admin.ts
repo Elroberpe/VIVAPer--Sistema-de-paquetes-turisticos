@@ -552,27 +552,33 @@ export class DetalleReservaAdmin {
     this.errorModalDevolucion.set('');
     this.limpiarVistaPreviaDevolucion();
     this.modalDevolucionAbierto.set(true);
-    const dialog = this.devolucionDialog()?.nativeElement;
-    if (dialog) {
-      if (typeof dialog.showModal === 'function') {
-        if (!dialog.open) dialog.showModal();
-      } else {
-        dialog.setAttribute('open', '');
-      }
-    }
+    this.mostrarDialogoDevolucion();
   }
 
   cerrarModalDevolucion() {
     if (this.guardandoDevolucion()) return;
     this.modalDevolucionAbierto.set(false);
     this.limpiarVistaPreviaDevolucion();
+    this.ocultarDialogoDevolucion();
+  }
+
+  private mostrarDialogoDevolucion() {
     const dialog = this.devolucionDialog()?.nativeElement;
-    if (dialog) {
-      if (typeof dialog.close === 'function') {
-        if (dialog.open) dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  private ocultarDialogoDevolucion() {
+    const dialog = this.devolucionDialog()?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute('open');
     }
   }
 
@@ -624,11 +630,14 @@ export class DetalleReservaAdmin {
     const destino = valores.destinoDevolucion.trim();
     const observacion = valores.observacion.trim();
 
+    // Cerramos temporalmente el <dialog> nativo para que SweetAlert2 no quede oculto detrás de la Top Layer.
+    this.ocultarDialogoDevolucion();
     const confirmado = await this.alertas.confirmar(
       `¿Registrar devolución de la reserva #${d.id}?`,
       `S/ ${dev.montoDevuelto.toFixed(2)} · ${this.etiquetasMetodo[valores.metodoDevolucion]} · Ref. ${referencia}`,
       'Sí, registrar devolución'
     );
+    this.mostrarDialogoDevolucion();
     if (!confirmado) return;
 
     this.guardandoDevolucion.set(true);
