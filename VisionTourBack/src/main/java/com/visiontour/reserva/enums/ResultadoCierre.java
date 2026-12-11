@@ -5,5 +5,7 @@ package com.visiontour.reserva.enums;
  */
 public enum ResultadoCierre {
     SIN_ABONO,
-    CORRECCION_VENCIDA
+    CORRECCION_VENCIDA,
+    CON_DEVOLUCION,
+    SIN_DEVOLUCION
 }
