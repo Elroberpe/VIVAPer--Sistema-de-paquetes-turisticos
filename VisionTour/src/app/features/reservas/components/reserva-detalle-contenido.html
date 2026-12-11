@@ -39,7 +39,7 @@
   </div>
 }
 
-@if (r.resultadoCierre) {
+@if (r.resultadoCierre && r.devolucion?.estado !== 'COMPLETADA' && r.detalleAdministrativo?.devolucionAdmin?.estado !== 'COMPLETADA') {
   <div class="alert-cierre" role="status">
     <i class="bi bi-info-circle" aria-hidden="true"></i>
     <span>Resultado de cierre: <strong>{{ etiquetasCierre[r.resultadoCierre] }}</strong></span>

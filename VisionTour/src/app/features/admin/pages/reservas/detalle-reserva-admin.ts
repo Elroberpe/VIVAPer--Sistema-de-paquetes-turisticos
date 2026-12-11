@@ -70,6 +70,7 @@ export class DetalleReservaAdmin {
   private consultaImagen?: Subscription;
   private consultaImagenDevolucion?: Subscription;
   private consultaCliente?: Subscription;
+  private timerMensaje?: ReturnType<typeof setTimeout>;
   private clienteSolicitadoId?: number;
   private idActual?: number;
 
@@ -224,6 +225,7 @@ export class DetalleReservaAdmin {
       this.limpiarComprobanteDevolucion();
       this.limpiarVistaPreviaDevolucion();
       this.limpiarCliente();
+      this.limpiarTimerMensaje();
     });
 
     // Reacciona al parámetro :id de la ruta /admin/reservas/:id.
@@ -364,7 +366,7 @@ export class DetalleReservaAdmin {
           importeVerificado: Number(Number(importeVerificado).toFixed(2))
         }
       }));
-      this.mensajeAccion.set('Pago aprobado y reserva confirmada correctamente.');
+      this.mostrarMensajeAccion('Pago aprobado y reserva confirmada correctamente.');
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo aprobar el pago.'));
@@ -387,7 +389,7 @@ export class DetalleReservaAdmin {
         requiereRevisionManual,
         numeroVersion: d.numeroVersion
       }));
-      this.mensajeAccion.set('Comprobante observado correctamente.');
+      this.mostrarMensajeAccion('Comprobante observado correctamente.');
       this.cargar();
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo observar el comprobante.'));
@@ -408,7 +410,7 @@ export class DetalleReservaAdmin {
       const actualizado = await firstValueFrom(this.reservasRepo.retener(d.id, motivo.trim()));
       this.detalle.set(actualizado);
       this.inicializarFormularios(actualizado);
-      this.mensajeAccion.set('Reserva retenida para revisión manual.');
+      this.mostrarMensajeAccion('Reserva retenida para revisión manual.');
     } catch (err) {
       this.errorAccion.set(mensajeErrorApi(err, 'No se pudo retener la reserva.'));
     } finally {
@@ -454,7 +456,7 @@ export class DetalleReservaAdmin {
             }
           : null
       }));
-      this.mensajeAccion.set(
+      this.mostrarMensajeAccion(
         valores.decision === 'CONFIRMAR'
           ? 'Caso resuelto: reserva confirmada y pago aprobado.'
           : 'Caso resuelto: reserva cancelada sin abono.'
@@ -517,13 +519,13 @@ export class DetalleReservaAdmin {
           motivo,
           movimiento: null
         }));
-        this.mensajeAccion.set('Reserva cancelada sin devolución (sin abono verificado).');
+        this.mostrarMensajeAccion('Reserva cancelada sin devolución (sin abono verificado).');
       } else {
         const res = await firstValueFrom(this.reservasRepo.cancelar(d.id, {
           motivo,
           montoDevolucion: esRetenida ? Number(Number(valores.montoDevolucion).toFixed(2)) : null
         }));
-        this.mensajeAccion.set(
+        this.mostrarMensajeAccion(
           res.requiereDevolucion && res.montoDevuelto !== null
             ? `Reserva cancelada · Devolución pendiente: S/ ${res.montoDevuelto.toFixed(2)}`
             : 'Reserva cancelada · Sin devolución.'
@@ -651,11 +653,33 @@ export class DetalleReservaAdmin {
       }, archivo));
       this.guardandoDevolucion.set(false);
       this.cerrarModalDevolucion();
-      this.mensajeAccion.set(`Devolución por S/ ${dev.montoDevuelto.toFixed(2)} registrada correctamente.`);
+      this.mostrarMensajeAccion(`Devolución por S/ ${dev.montoDevuelto.toFixed(2)} registrada correctamente.`);
       this.cargar();
     } catch (err) {
       this.errorModalDevolucion.set(mensajeErrorApi(err, 'No pudimos registrar la devolución.'));
       this.guardandoDevolucion.set(false);
+    }
+  }
+
+  cerrarMensajeAccion() {
+    this.limpiarTimerMensaje();
+    this.mensajeAccion.set('');
+  }
+
+  private mostrarMensajeAccion(texto: string) {
+    // Muestra el aviso y lo oculta automáticamente a los 4 s para no recargar la pantalla.
+    this.limpiarTimerMensaje();
+    this.mensajeAccion.set(texto);
+    this.timerMensaje = setTimeout(() => {
+      this.mensajeAccion.set('');
+      this.timerMensaje = undefined;
+    }, 4000);
+  }
+
+  private limpiarTimerMensaje() {
+    if (this.timerMensaje) {
+      clearTimeout(this.timerMensaje);
+      this.timerMensaje = undefined;
     }
   }
 
@@ -667,7 +691,7 @@ export class DetalleReservaAdmin {
     this.detalle.set(null);
     this.error.set('');
     this.noEncontrada.set(false);
-    this.mensajeAccion.set('');
+    this.cerrarMensajeAccion();
     this.errorAccion.set('');
     this.accionActiva.set(null);
   }
