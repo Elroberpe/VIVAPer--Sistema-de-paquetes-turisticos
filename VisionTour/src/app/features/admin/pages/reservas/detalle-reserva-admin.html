@@ -339,11 +339,9 @@
             </dl>
 
             @if (dev.estado === 'PENDIENTE') {
-              <div class="refund-pending-box">
-                <button class="btn btn-primary" type="button" (click)="abrirModalDevolucion()">
-                  <i class="bi bi-upload" aria-hidden="true"></i> Registrar devolución
-                </button>
-              </div>
+              <button class="btn btn-primary mt-2" type="button" (click)="abrirModalDevolucion()">
+                <i class="bi bi-upload" aria-hidden="true"></i> Registrar devolución
+              </button>
             } @else if (dev.tieneComprobante) {
               <div class="refund-receipt-box">
                 <span class="refund-receipt-label">Comprobante de devolución</span>
