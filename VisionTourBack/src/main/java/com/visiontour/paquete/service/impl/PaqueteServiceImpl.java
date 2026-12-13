@@ -305,14 +305,30 @@ public class PaqueteServiceImpl implements PaqueteService {
         PaqueteTuristico paquete = paqueteRepository.findByIdForUpdate(paqueteId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El paquete turístico no existe."));
 
-        if (datos.estado() != EstadoPaquete.INACTIVO) {
-            throw new ConflictoNegocioException("Solo se permite cambiar el estado del paquete a INACTIVO.");
+        EstadoPaquete estadoActual = paquete.getEstado();
+        EstadoPaquete estadoObjetivo = datos.estado();
+
+        // Solo se habilitan las transiciones PUBLICADO <-> INACTIVO; BORRADOR permanece reservado.
+        if (estadoObjetivo != EstadoPaquete.INACTIVO && estadoObjetivo != EstadoPaquete.PUBLICADO) {
+            throw new ConflictoNegocioException("Solo se permite cambiar el estado del paquete a PUBLICADO o INACTIVO.");
         }
-        if (paquete.getEstado() != EstadoPaquete.PUBLICADO) {
+        if (estadoActual == estadoObjetivo) {
+            throw new ConflictoNegocioException("El paquete ya se encuentra en estado " + estadoObjetivo + ".");
+        }
+        if (estadoObjetivo == EstadoPaquete.INACTIVO && estadoActual != EstadoPaquete.PUBLICADO) {
             throw new ConflictoNegocioException("Solo se pueden desactivar paquetes en estado PUBLICADO.");
         }
+        if (estadoObjetivo == EstadoPaquete.PUBLICADO) {
+            if (estadoActual != EstadoPaquete.INACTIVO) {
+                throw new ConflictoNegocioException("Solo se pueden reactivar paquetes en estado INACTIVO.");
+            }
+            // Impide volver a publicar un paquete cuyo destino asociado está desactivado.
+            if (paquete.getDestino() == null || !Boolean.TRUE.equals(paquete.getDestino().getEstado())) {
+                throw new ConflictoNegocioException("No se puede activar un paquete cuyo destino está inactivo.");
+            }
+        }
 
-        paquete.setEstado(EstadoPaquete.INACTIVO);
+        paquete.setEstado(estadoObjetivo);
         paqueteRepository.saveAndFlush(paquete);
 
         LocalDateTime ahora = ahoraLima();
