@@ -142,6 +142,84 @@ describe('Panel Admin — Paquetes', () => {
     expect(editor.dialog().nativeElement.open).toBe(false);
   });
 
+  it('permite agregar nuevas salidas al editar un paquete PUBLICADO sin editar las existentes y valida duplicados', async () => {
+    await abrir();
+    const editor = vista.crearModal();
+    editor.abrir(10);
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, tieneReservas: false });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+
+    editor.irPaso(2);
+    editor.irPaso(3);
+    await renderizar();
+    expect(editor.paso()).toBe(3);
+    expect(editor.salidasExistentes().length).toBe(1);
+    expect(editor.salidasArray.length).toBe(0);
+    // Verifica que la salida existente se muestre en inputs de solo lectura (sin tabla ni botón de eliminar).
+    expect(editor.dialog().nativeElement.querySelector('table')).toBeNull();
+    const fechaExistente = editor.dialog().nativeElement.querySelector<HTMLInputElement>('#sal-reg-fecha-20')!;
+    expect(fechaExistente.value).toBe('2026-12-20');
+    expect(fechaExistente.readOnly).toBe(true);
+    expect(fechaExistente.disabled).toBe(true);
+    expect(fechaExistente.closest('.salida-editor-row')?.querySelector('button')).toBeNull();
+
+    // Rechaza una fecha que ya existe en las salidas registradas del paquete.
+    editor.agregarSalida();
+    editor.salidasArray.at(0).patchValue({ fechaSalida: '2026-12-20', cuposTotales: 12 });
+    await editor.guardar();
+    expect(editor.errorSalidas()).toContain('ya está registrada');
+    http.expectNone('/api/paquetes/10');
+
+    // Con una fecha nueva válida, envía PUT y luego POST /api/paquetes/10/salidas.
+    editor.salidasArray.at(0).patchValue({ fechaSalida: '2026-12-28', cuposTotales: 18 });
+    const envio = editor.guardar();
+    const put = http.expectOne('/api/paquetes/10');
+    expect(put.request.method).toBe('PUT');
+    put.flush({ ...detalle, tieneReservas: false });
+
+    await vi.waitFor(() => {
+      const postSalida = http.expectOne('/api/paquetes/10/salidas');
+      expect(postSalida.request.method).toBe('POST');
+      expect(postSalida.request.body).toEqual({ fechaSalida: '2026-12-28', cuposTotales: 18 });
+      postSalida.flush({
+        id: 21, fechaSalida: '2026-12-28', fechaRetorno: '2026-12-29',
+        cuposTotales: 18, cuposDisponibles: 18, estado: 'DISPONIBLE', permiteReservar: true
+      }, { status: 201, statusText: 'Created' });
+    });
+
+    await envio;
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(editor.dialog().nativeElement.open).toBe(false);
+  });
+
+  it('en edición de paquete INACTIVO no permite agregar salidas y pregunta si descarta la edición al cancelar', async () => {
+    await abrir();
+    const editor = vista.crearModal();
+    editor.abrir(10);
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, estado: 'INACTIVO', tieneReservas: false });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+
+    editor.irPaso(2);
+    editor.irPaso(3);
+    await renderizar();
+    expect(editor.puedeAgregarSalidas()).toBe(false);
+    editor.agregarSalida();
+    expect(editor.salidasArray.length).toBe(0);
+    expect(editor.dialog().nativeElement.textContent).toContain('Paquete inactivo');
+
+    editor.form.patchValue({ precio: 900 });
+    editor.form.markAsDirty();
+    await editor.cerrar();
+    expect(confirmar).toHaveBeenCalledWith(
+      '¿Descartar esta edición?',
+      'Los cambios no guardados del paquete se perderán.',
+      'Descartar'
+    );
+  });
+
   it('completa el wizard de 3 pasos en memoria y envía un único POST /api/paquetes', async () => {
     await abrir();
     const crear = vista.crearModal();

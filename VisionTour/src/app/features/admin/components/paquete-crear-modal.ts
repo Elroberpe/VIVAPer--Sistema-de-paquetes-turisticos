@@ -11,8 +11,10 @@ import { Destino } from '../../destinos/models/destino';
 import { PaquetesRepository } from '../../paquetes/data-access/paquetes.repository';
 import {
   CrearPaqueteRequest,
+  EstadoPaquete,
   PaqueteDetalleResponse,
-  ProveedorServicioDisponibleResponse
+  ProveedorServicioDisponibleResponse,
+  SalidaProgramadaResponse
 } from '../../paquetes/models/paquete-api';
 
 /** Devuelve la fecha mínima (hoy + 2 días) en formato YYYY-MM-DD para zona horaria America/Lima. */
@@ -46,6 +48,10 @@ export class PaqueteCrearModal {
   readonly paqueteId = signal<number | null>(null);
   readonly editando = computed(() => this.paqueteId() !== null);
   readonly destinoActual = signal('');
+  readonly estadoActual = signal<EstadoPaquete | null>(null);
+  // Salidas ya registradas en el paquete (solo lectura en edición; nunca se editan ni eliminan).
+  readonly salidasExistentes = signal<SalidaProgramadaResponse[]>([]);
+  readonly puedeAgregarSalidas = computed(() => !this.editando() || this.estadoActual() === 'PUBLICADO');
   readonly serviciosInactivos = signal<number[]>([]);
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
 
@@ -137,6 +143,10 @@ export class PaqueteCrearModal {
   private cargarPaquete(detalle: PaqueteDetalleResponse, activos: ProveedorServicioDisponibleResponse[]) {
     const { nombre, subtitulo, descripcion, destinoId, precio, duracionDias } = detalle;
     this.destinoActual.set(detalle.destino);
+    this.estadoActual.set(detalle.estado);
+    this.salidasExistentes.set(detalle.salidas ?? []);
+    // En edición las salidas nuevas son opcionales, por eso iniciamos el arreglo vacío.
+    this.salidasArray.clear({ emitEvent: false });
     this.form.patchValue({ nombre, subtitulo: subtitulo ?? '', descripcion, destinoId: String(destinoId), precio, duracionDias });
     if (detalle.tieneReservas !== false) this.form.controls.duracionDias.disable({ emitEvent: false });
     if (this.itinerarioArray.length !== duracionDias) this.sincronizarItinerario(duracionDias);
@@ -174,6 +184,7 @@ export class PaqueteCrearModal {
   }
 
   agregarSalida() {
+    if (this.guardando() || (this.editando() && !this.puedeAgregarSalidas())) return;
     const min = this.fechaMinima();
     this.salidasArray.push(this.fb.group({
       fechaSalida: [min, Validators.required],
@@ -184,7 +195,8 @@ export class PaqueteCrearModal {
   }
 
   quitarSalida(indice: number) {
-    if (this.salidasArray.length <= 1) return;
+    // Al crear es obligatoria al menos 1 salida; al editar las nuevas salidas son opcionales.
+    if (!this.editando() && this.salidasArray.length <= 1) return;
     this.salidasArray.removeAt(indice);
     this.errorSalidas.set('');
     this.form.markAsDirty();
@@ -207,7 +219,7 @@ export class PaqueteCrearModal {
 
     if (!this.validarPaso1()) { this.paso.set(1); return; }
     if (!this.validarPaso2()) { this.paso.set(2); return; }
-    if (!this.editando() && !this.validarPaso3()) { this.paso.set(3); return; }
+    if (!this.validarPaso3()) { this.paso.set(3); return; }
 
     const valores = this.form.getRawValue();
     const solicitud: CrearPaqueteRequest = {
@@ -229,21 +241,44 @@ export class PaqueteCrearModal {
     };
 
     this.guardando.set(true);
+    let paqueteActualizado: PaqueteDetalleResponse | null = null;
     try {
       const id = this.paqueteId();
       if (id) {
         const { destinoId, salidas, ...datos } = solicitud;
-        const actualizado = await firstValueFrom(this.repo.actualizar(id, datos, this.imagenArchivo()));
+        paqueteActualizado = await firstValueFrom(this.repo.actualizar(id, datos, this.imagenArchivo()));
+        this.estadoActual.set(paqueteActualizado.estado);
+        this.salidasExistentes.set(paqueteActualizado.salidas ?? []);
+
+        // Si el paquete está PUBLICADO y se agregaron salidas nuevas, se registran una por una en su endpoint dedicado.
+        while (this.puedeAgregarSalidas() && this.salidasArray.length > 0) {
+          const item = this.salidasArray.at(0).getRawValue();
+          const nuevaSalida = await firstValueFrom(this.repo.agregarSalida(id, {
+            fechaSalida: String(item['fechaSalida']),
+            cuposTotales: Number(item['cuposTotales'])
+          }));
+          // Movemos la salida creada a la lista de solo lectura para evitar duplicados si falla una posterior.
+          const actualizadas = [...this.salidasExistentes(), nuevaSalida]
+            .sort((a, b) => a.fechaSalida.localeCompare(b.fechaSalida));
+          this.salidasExistentes.set(actualizadas);
+          this.salidasArray.removeAt(0);
+          paqueteActualizado = { ...paqueteActualizado, salidas: actualizadas };
+        }
+
         this.cerrarSinConfirmar();
-        this.actualizado.emit(actualizado);
+        this.actualizado.emit(paqueteActualizado);
       } else {
         const creado = await firstValueFrom(this.repo.crear(solicitud, this.imagenArchivo()!));
         this.cerrarSinConfirmar();
         this.creado.emit(creado);
       }
     } catch (error) {
-      this.error.set(mensajeErrorApi(error, 'No pudimos guardar el paquete. Revisa los datos ingresados.'));
+      const fallback = paqueteActualizado
+        ? 'Los datos del paquete se guardaron, pero no pudimos registrar la nueva disponibilidad.'
+        : 'No pudimos guardar el paquete. Revisa los datos ingresados.';
+      this.error.set(mensajeErrorApi(error, fallback));
       this.erroresCampos.set(extraerErroresCampos(error));
+      if (paqueteActualizado) this.paso.set(3);
     } finally {
       this.guardando.set(false);
     }
@@ -257,7 +292,11 @@ export class PaqueteCrearModal {
       this.cerrando = true;
       modal.close();
       try {
-        const confirmar = await this.alertas.confirmar('¿Descartar el nuevo paquete?', 'Los datos cargados en el asistente se perderán.', 'Descartar');
+        const confirmar = await this.alertas.confirmar(
+          this.editando() ? '¿Descartar esta edición?' : '¿Descartar el nuevo paquete?',
+          this.editando() ? 'Los cambios no guardados del paquete se perderán.' : 'Los datos cargados en el asistente se perderán.',
+          'Descartar'
+        );
         if (!confirmar) { modal.showModal(); return false; }
       } finally {
         this.cerrando = false;
@@ -293,14 +332,28 @@ export class PaqueteCrearModal {
   }
 
   private validarPaso3(): boolean {
+    if (this.editando() && this.salidasArray.length === 0) {
+      this.errorSalidas.set('');
+      return true;
+    }
+    if (this.editando() && !this.puedeAgregarSalidas()) {
+      this.errorSalidas.set('Solo se pueden agregar nuevas disponibilidades a paquetes publicados.');
+      return false;
+    }
     this.salidasArray.markAllAsTouched();
     const min = this.fechaMinima();
+    // En edición impedimos duplicar fechas también contra las salidas ya registradas en el paquete.
+    const fechasExistentes = new Set(this.editando() ? this.salidasExistentes().map(s => s.fechaSalida) : []);
     const fechas = new Set<string>();
     for (const grupo of this.salidasArray.controls) {
       const fecha = String(grupo.get('fechaSalida')?.value ?? '');
       const cupos = Number(grupo.get('cuposTotales')?.value ?? 0);
       if (!fecha || fecha < min) {
         this.errorSalidas.set(`Todas las fechas de salida deben ser desde ${min} en adelante.`);
+        return false;
+      }
+      if (fechasExistentes.has(fecha)) {
+        this.errorSalidas.set('Esa fecha ya está registrada en la disponibilidad actual del paquete.');
         return false;
       }
       if (fechas.has(fecha)) {
@@ -339,6 +392,8 @@ export class PaqueteCrearModal {
     this.limpiarPreview();
     this.imagenArchivo.set(null);
     this.paqueteId.set(null);
+    this.estadoActual.set(null);
+    this.salidasExistentes.set([]);
     this.serviciosInactivos.set([]);
     this.form.controls.duracionDias.enable({ emitEvent: false });
     this.diasActuales.set(1);

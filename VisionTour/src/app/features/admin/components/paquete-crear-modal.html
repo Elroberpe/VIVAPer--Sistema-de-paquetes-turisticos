@@ -1,7 +1,7 @@
 <dialog #modal class="record-dialog wizard-dialog" aria-labelledby="crear-paquete-titulo" (cancel)="cerrar($event)">
   <div class="dialog-header">
     <div>
-      <span class="management-eyebrow">PASO {{ paso() }} DE {{ editando() ? 2 : 3 }}</span>
+      <span class="management-eyebrow">PASO {{ paso() }} DE 3</span>
       <h2 id="crear-paquete-titulo">{{ editando() ? 'Editar paquete turístico' : 'Nuevo paquete turístico' }}</h2>
     </div>
     <button class="dialog-close" type="button" aria-label="Cerrar asistente" [disabled]="guardando()" (click)="cerrar()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -10,9 +10,7 @@
   <div class="provider-tabs" role="tablist" aria-label="Datos del paquete">
     <button type="button" role="tab" [attr.aria-selected]="paso() === 1" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(1)">1. Información e imagen</button>
     <button type="button" role="tab" [attr.aria-selected]="paso() === 2" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(2)">2. Servicios e itinerario</button>
-    @if (!editando()) {
-      <button type="button" role="tab" [attr.aria-selected]="paso() === 3" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(3)">3. Disponibilidad</button>
-    }
+    <button type="button" role="tab" [attr.aria-selected]="paso() === 3" [disabled]="guardando() || !catalogosListos()" (click)="irPaso(3)">3. Disponibilidad</button>
   </div>
 
   <div class="dialog-body">
@@ -129,12 +127,36 @@
         @if (paso() === 3) {
           <div class="wizard-step" formArrayName="salidas">
             <div class="services-heading">
-              <h3 class="step-subtitle">Disponibilidad inicial <span>*</span></h3>
-              <button class="btn btn-outline-brand btn-sm" type="button" (click)="agregarSalida()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar disponibilidad</button>
+              <h3 class="step-subtitle">
+                @if (editando()) { Disponibilidad }
+                @else { Disponibilidad inicial <span>*</span> }
+              </h3>
+              @if (puedeAgregarSalidas()) {
+                <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="guardando()" (click)="agregarSalida()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar disponibilidad</button>
+              }
             </div>
-            <p class="field-help mb-3">Fecha mínima permitida: <strong>{{ fechaMinima() }}</strong> (hoy + 2 días). Sin fechas repetidas.</p>
+            @if (puedeAgregarSalidas()) {
+              <p class="field-help mb-3">Fecha mínima permitida: <strong>{{ fechaMinima() }}</strong> (hoy + 2 días). Sin fechas repetidas.</p>
+            } @else {
+              <p class="field-help mb-3">Paquete inactivo: no se pueden agregar nuevas disponibilidades.</p>
+            }
 
             <div class="salidas-editor">
+              @if (editando()) {
+                @for (s of salidasExistentes(); track s.id) {
+                  <div class="salida-editor-row">
+                    <div>
+                      <label class="form-label" [attr.for]="'sal-reg-fecha-' + s.id">Disponibilidad</label>
+                      <input class="form-control" [id]="'sal-reg-fecha-' + s.id" type="date" [value]="s.fechaSalida" readonly disabled>
+                    </div>
+                    <div>
+                      <label class="form-label" [attr.for]="'sal-reg-cupos-' + s.id">Cupos totales</label>
+                      <input class="form-control" [id]="'sal-reg-cupos-' + s.id" type="number" [value]="s.cuposTotales" readonly disabled>
+                    </div>
+                  </div>
+                }
+              }
+
               @for (grupo of salidasArray.controls; track $index) {
                 <div class="salida-editor-row" [formGroupName]="$index">
                   <div>
@@ -145,7 +167,7 @@
                     <label class="form-label" [attr.for]="'sal-cupos-' + $index">Cupos totales</label>
                     <input class="form-control" [id]="'sal-cupos-' + $index" type="number" min="1" step="1" formControlName="cuposTotales">
                   </div>
-                  <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="salidasArray.length <= 1" aria-label="Quitar disponibilidad" (click)="quitarSalida($index)">
+                  <button class="btn btn-outline-brand btn-sm" type="button" [disabled]="guardando() || (!editando() && salidasArray.length <= 1)" aria-label="Quitar disponibilidad" (click)="quitarSalida($index)">
                     <i class="bi bi-trash" aria-hidden="true"></i>
                   </button>
                 </div>
@@ -174,7 +196,7 @@
             <button class="btn btn-outline-brand" type="button" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
           }
 
-          @if (paso() < (editando() ? 2 : 3)) {
+          @if (paso() < 3) {
             <button class="btn btn-primary" type="button" [disabled]="guardando()" (click)="irPaso(paso() === 1 ? 2 : 3)">Siguiente</button>
           } @else {
             <button class="btn btn-primary" type="submit" [disabled]="guardando()">
