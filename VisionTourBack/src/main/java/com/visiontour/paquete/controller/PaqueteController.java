@@ -1,5 +1,6 @@
 package com.visiontour.paquete.controller;
 
+import com.visiontour.paquete.dto.ActualizarPaqueteRequest;
 import com.visiontour.paquete.dto.CambiarEstadoPaqueteRequest;
 import com.visiontour.paquete.dto.CrearPaqueteRequest;
 import com.visiontour.paquete.dto.PaqueteDetalleResponse;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -54,6 +56,14 @@ public class PaqueteController {
         return ResponseEntity
                 .created(URI.create("/api/paquetes/" + creado.id()))
                 .body(creado);
+    }
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PaqueteDetalleResponse actualizar(
+            @PathVariable @Positive Long id,
+            @RequestPart("datos") @Valid ActualizarPaqueteRequest datos,
+            @RequestPart(value = "imagen", required = false) MultipartFile imagen) {
+        return paqueteService.actualizar(id, datos, imagen);
     }
 
     @GetMapping

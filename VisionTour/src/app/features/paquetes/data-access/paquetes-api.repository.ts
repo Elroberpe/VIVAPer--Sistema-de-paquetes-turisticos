@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
+  ActualizarPaqueteRequest,
   CrearPaqueteRequest,
   EstadoPaquete,
   PaqueteDetallePublicoResponse,
@@ -48,6 +49,13 @@ export class PaquetesApiRepository extends PaquetesRepository {
 
   override detalleAdmin(id: number) {
     return this.http.get<PaqueteDetalleResponse>(`${this.urlAdmin}/${id}`);
+  }
+
+  override actualizar(id: number, datos: ActualizarPaqueteRequest, imagen: File | null) {
+    const formData = new FormData();
+    formData.append('datos', new Blob([JSON.stringify(datos)], { type: 'application/json' }));
+    if (imagen) formData.append('imagen', imagen);
+    return this.http.put<PaqueteDetalleResponse>(`${this.urlAdmin}/${id}`, formData);
   }
 
   override crear(datos: CrearPaqueteRequest, imagen: File) {

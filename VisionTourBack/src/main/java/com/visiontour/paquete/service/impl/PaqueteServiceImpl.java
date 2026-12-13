@@ -5,6 +5,7 @@ import com.visiontour.common.exception.RecursoNoEncontradoException;
 import com.visiontour.common.exception.SolicitudInvalidaException;
 import com.visiontour.destino.entity.Destino;
 import com.visiontour.destino.repository.DestinoRepository;
+import com.visiontour.paquete.dto.ActualizarPaqueteRequest;
 import com.visiontour.paquete.dto.CambiarEstadoPaqueteRequest;
 import com.visiontour.paquete.dto.CrearPaqueteRequest;
 import com.visiontour.paquete.dto.ItinerarioDiaRequest;
@@ -28,11 +29,12 @@ import com.visiontour.paquete.entity.PaqueteTuristico;
 import com.visiontour.paquete.entity.SalidaProgramada;
 import com.visiontour.paquete.enums.EstadoPaquete;
 import com.visiontour.paquete.enums.EstadoSalida;
+import com.visiontour.paquete.port.PaqueteImagenStorage;
+import com.visiontour.paquete.port.PaqueteReservasPort;
 import com.visiontour.paquete.repository.ItinerarioRepository;
 import com.visiontour.paquete.repository.PaqueteRepository;
 import com.visiontour.paquete.repository.PaqueteServicioRepository;
 import com.visiontour.paquete.repository.SalidaProgramadaRepository;
-import com.visiontour.paquete.service.PaqueteImagenStorageService;
 import com.visiontour.paquete.service.PaqueteService;
 import com.visiontour.proveedor.entity.ProveedorServicio;
 import com.visiontour.proveedor.repository.ProveedorServicioRepository;
@@ -85,10 +87,11 @@ public class PaqueteServiceImpl implements PaqueteService {
     private final SalidaProgramadaRepository salidaProgramadaRepository;
     private final DestinoRepository destinoRepository;
     private final ProveedorServicioRepository proveedorServicioRepository;
-    private final PaqueteImagenStorageService paqueteImagenStorageService;
+    private final PaqueteImagenStorage paqueteImagenStorageService;
     private final DisponibilidadSalidaService disponibilidadSalidaService;
     private final ReservaRepository reservaRepository;
     private final Clock clock;
+    private final PaqueteReservasPort reservasPort;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -107,7 +110,7 @@ public class PaqueteServiceImpl implements PaqueteService {
         int duracionDias = datos.duracionDias();
 
         Destino destino = obtenerDestinoActivo(datos.destinoId());
-        List<ProveedorServicio> asociaciones = validarYObtenerAsociacionesActivas(datos.servicios());
+        List<ProveedorServicio> asociaciones = validarAsociaciones(datos.servicios(), Set.of(), false);
         List<ItinerarioDiaRequest> itinerarioOrdenado = validarItinerarioCompleto(datos.itinerario(), duracionDias);
 
         LocalDateTime ahora = ahoraLima();
@@ -161,7 +164,7 @@ public class PaqueteServiceImpl implements PaqueteService {
                 .toList();
         List<SalidaProgramada> salidasGuardadas = salidaProgramadaRepository.saveAllAndFlush(salidas);
 
-        return construirDetalleAdmin(guardado, serviciosGuardados, itinerarioGuardado, salidasGuardadas, ahora);
+        return construirDetalleAdmin(guardado, serviciosGuardados, itinerarioGuardado, salidasGuardadas, ahora, false);
     }
 
     @Override
@@ -193,6 +196,89 @@ public class PaqueteServiceImpl implements PaqueteService {
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PaqueteDetalleResponse actualizar(Long id, ActualizarPaqueteRequest datos, MultipartFile imagen) {
+        validarIdPositivo(id, "El identificador del paquete");
+        PaqueteTuristico paquete = paqueteRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El paquete turístico no existe."));
+        if (paquete.getEstado() != EstadoPaquete.PUBLICADO && paquete.getEstado() != EstadoPaquete.INACTIVO) {
+            throw new ConflictoNegocioException("El estado del paquete no permite editarlo.");
+        }
+        if (datos == null || datos.duracionDias() == null || datos.duracionDias() < 1) {
+            throw new SolicitudInvalidaException("La duración debe ser al menos un día.");
+        }
+        String nombre = validarTextoObligatorio(datos.nombre(), 150, "El nombre del paquete");
+        String subtitulo = normalizarSubtitulo(datos.subtitulo());
+        String descripcion = validarTextoLargoObligatorio(datos.descripcion(), "La descripción del paquete");
+        validarPrecio(datos.precio(), false, "El precio del paquete");
+        int duracion = datos.duracionDias();
+        boolean tieneReservas = reservasPort.tieneReservas(id);
+        if (duracion != paquete.getDuracionDias() && tieneReservas) {
+            throw new ConflictoNegocioException("DURACION_NO_MODIFICABLE_CON_RESERVAS",
+                    "No se puede cambiar la duración de un paquete que ya tiene reservas registradas.");
+        }
+        List<ItinerarioDiaRequest> dias = validarItinerarioCompleto(datos.itinerario(), duracion);
+        List<PaqueteServicio> actuales = paqueteServicioRepository.findByPaqueteIdConDetalle(id);
+        Set<Long> previas = new HashSet<>();
+        actuales.forEach(ps -> previas.add(ps.getProveedorServicio().getId()));
+        List<ProveedorServicio> seleccion = validarAsociaciones(datos.servicios(), previas, true);
+
+        if (imagen != null && !imagen.isEmpty()) {
+            String anterior = paquete.getImagenPrincipal();
+            paquete.setImagenPrincipal(paqueteImagenStorageService.guardar(imagen));
+            paqueteImagenStorageService.programarEliminacionTrasCommit(anterior);
+        }
+        paquete.setNombre(nombre);
+        paquete.setSubtitulo(subtitulo);
+        paquete.setDescripcion(descripcion);
+        paquete.setPrecio(datos.precio());
+        paquete.setDuracionDias(duracion);
+        sincronizarServicios(paquete, actuales, seleccion, previas);
+        sincronizarItinerario(paquete, dias);
+        paqueteRepository.saveAndFlush(paquete);
+        return construirDetalleAdmin(paquete, paqueteServicioRepository.findByPaqueteIdConDetalle(id),
+                itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(id),
+                salidaProgramadaRepository.findByPaqueteIdOrderByFechaSalidaAsc(id), ahoraLima(), tieneReservas);
+    }
+
+    private void sincronizarServicios(PaqueteTuristico paquete, List<PaqueteServicio> actuales,
+            List<ProveedorServicio> seleccion, Set<Long> previas) {
+        Set<Long> elegidas = new HashSet<>();
+        seleccion.forEach(ps -> elegidas.add(ps.getId()));
+        for (PaqueteServicio actual : actuales) {
+            if (!elegidas.contains(actual.getProveedorServicio().getId())) {
+                paqueteServicioRepository.delete(actual);
+            }
+        }
+        for (ProveedorServicio servicio : seleccion) {
+            if (!previas.contains(servicio.getId())) {
+                PaqueteServicio nuevo = new PaqueteServicio();
+                nuevo.setPaquete(paquete);
+                nuevo.setProveedorServicio(servicio);
+                paqueteServicioRepository.save(nuevo);
+            }
+        }
+    }
+
+    private void sincronizarItinerario(PaqueteTuristico paquete, List<ItinerarioDiaRequest> dias) {
+        Map<Integer, ItinerarioDia> existentes = new HashMap<>();
+        for (ItinerarioDia dia : itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(paquete.getId())) {
+            existentes.put(dia.getNumeroDia(), dia);
+        }
+        for (ItinerarioDiaRequest item : dias) {
+            ItinerarioDia dia = existentes.remove(item.numeroDia());
+            if (dia == null) {
+                dia = new ItinerarioDia();
+                dia.setPaquete(paquete);
+                dia.setNumeroDia(item.numeroDia());
+            }
+            dia.setDescripcion(item.descripcion().strip());
+            itinerarioRepository.save(dia);
+        }
+        itinerarioRepository.deleteAll(existentes.values());
+    }
+
+    @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaqueteDetalleResponse obtenerDetalle(Long paqueteId) {
         validarIdPositivo(paqueteId, "El identificador del paquete");
@@ -204,7 +290,7 @@ public class PaqueteServiceImpl implements PaqueteService {
         List<ItinerarioDia> itinerario = itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(paqueteId);
         List<SalidaProgramada> salidas = salidaProgramadaRepository.findByPaqueteIdOrderByFechaSalidaAsc(paqueteId);
 
-        return construirDetalleAdmin(paquete, servicios, itinerario, salidas, ahora);
+        return construirDetalleAdmin(paquete, servicios, itinerario, salidas, ahora, reservasPort.tieneReservas(paqueteId));
     }
 
     @Override
@@ -234,7 +320,7 @@ public class PaqueteServiceImpl implements PaqueteService {
         List<ItinerarioDia> itinerario = itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(paqueteId);
         List<SalidaProgramada> salidas = salidaProgramadaRepository.findByPaqueteIdOrderByFechaSalidaAsc(paqueteId);
 
-        return construirDetalleAdmin(paquete, servicios, itinerario, salidas, ahora);
+        return construirDetalleAdmin(paquete, servicios, itinerario, salidas, ahora, reservasPort.tieneReservas(paqueteId));
     }
 
     @Override
@@ -423,7 +509,8 @@ public class PaqueteServiceImpl implements PaqueteService {
         return destino;
     }
 
-    private List<ProveedorServicio> validarYObtenerAsociacionesActivas(List<PaqueteServicioRequest> serviciosRequest) {
+    private List<ProveedorServicio> validarAsociaciones(
+            List<PaqueteServicioRequest> serviciosRequest, Set<Long> previas, boolean actualizacion) {
         if (serviciosRequest == null || serviciosRequest.isEmpty()) {
             throw new SolicitudInvalidaException("Debe seleccionar al menos un servicio de proveedor.");
         }
@@ -450,9 +537,13 @@ public class PaqueteServiceImpl implements PaqueteService {
         for (Long id : idsSolicitados) {
             ProveedorServicio asociacion = porId.get(id);
             if (asociacion == null) {
+                if (actualizacion) {
+                    throw new SolicitudInvalidaException("La asociación proveedor-servicio no existe.");
+                }
                 throw new RecursoNoEncontradoException("Una o más asociaciones proveedor-servicio no existen.");
             }
-            if (!asociacion.getProveedor().isEstado() || !Boolean.TRUE.equals(asociacion.getServicio().getEstado())) {
+            if (!previas.contains(id) && (!asociacion.getProveedor().isEstado()
+                    || !Boolean.TRUE.equals(asociacion.getServicio().getEstado()))) {
                 throw new ConflictoNegocioException("Todas las asociaciones proveedor-servicio deben estar activas.");
             }
             resultado.add(asociacion);
@@ -523,7 +614,7 @@ public class PaqueteServiceImpl implements PaqueteService {
             List<PaqueteServicio> servicios,
             List<ItinerarioDia> itinerario,
             List<SalidaProgramada> salidas,
-            LocalDateTime ahora) {
+            LocalDateTime ahora, boolean tieneReservas) {
 
         int duracionDias = paquete.getDuracionDias();
         int duracionNoches = duracionDias - 1;
@@ -567,7 +658,8 @@ public class PaqueteServiceImpl implements PaqueteService {
                 paquete.getFechaCreacion(),
                 serviciosDto,
                 itinerarioDto,
-                salidasDto
+                salidasDto,
+                tieneReservas
         );
     }
 

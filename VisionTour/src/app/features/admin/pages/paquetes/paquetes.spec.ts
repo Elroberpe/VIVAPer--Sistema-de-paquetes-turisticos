@@ -103,12 +103,43 @@ describe('Panel Admin — Paquetes', () => {
     return req;
   }
 
-  it('lista paquetes con filtros sin mostrar botones de edición ni reactivación', async () => {
+  it('lista paquetes con filtros y permite abrir la edición', async () => {
     await abrir('/admin/paquetes?estado=PUBLICADO&destinoId=1');
     const texto = harness.routeNativeElement!.textContent ?? '';
     expect(texto).toContain('Machu Picchu Clásico');
     expect(texto).toContain('Desactivar');
-    expect(harness.routeNativeElement!.querySelector('.edit-action')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('[aria-label^="Editar "]')).not.toBeNull();
+  });
+
+  it('edita un paquete con reservas sin cambiar destino, salidas ni imagen', async () => {
+    await abrir();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label^="Editar "]')!.click();
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, tieneReservas: true });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+    const editor = vista.crearModal();
+    expect(editor.form.controls.duracionDias.disabled).toBe(true);
+    expect(editor.serviciosSeleccionados()).toEqual([3]);
+    expect(editor.itinerarioArray.length).toBe(2);
+    editor.form.patchValue({ precio: 880 });
+    editor.irPaso(2);
+    expect(editor.paso()).toBe(2);
+    const envio = editor.guardar();
+    const put = http.expectOne('/api/paquetes/10');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.has('imagen')).toBe(false);
+    const lector = new FileReader();
+    const json = new Promise<string>(resolve => lector.onload = () => resolve(String(lector.result)));
+    lector.readAsText(put.request.body.get('datos'));
+    expect(JSON.parse(await json)).toEqual({
+      nombre: detalle.nombre, subtitulo: detalle.subtitulo, descripcion: detalle.descripcion,
+      precio: 880, duracionDias: 2, servicios: [{ proveedorServicioId: 3 }], itinerario: detalle.itinerario
+    });
+    put.flush({ ...detalle, precio: 880 });
+    await envio;
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(editor.dialog().nativeElement.open).toBe(false);
   });
 
   it('completa el wizard de 3 pasos en memoria y envía un único POST /api/paquetes', async () => {

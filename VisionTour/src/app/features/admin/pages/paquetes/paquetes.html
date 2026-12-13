@@ -85,6 +85,7 @@
                 <td>
                   <div class="row-actions">
                     <button class="detail-action" type="button" [disabled]="desactivando() !== null" [attr.aria-label]="'Ver detalle de ' + paquete.nombre" (click)="detalleModal.abrir(paquete.id)"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                    <button class="detail-action" type="button" [disabled]="desactivando() !== null" [attr.aria-label]="'Editar ' + paquete.nombre" (click)="crearModal.abrir(paquete.id)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                     @if (paquete.estado === 'PUBLICADO') {
                       <button class="state-action" type="button" [disabled]="desactivando() !== null" [attr.aria-label]="'Desactivar paquete ' + paquete.nombre" (click)="desactivar(paquete)">
                         @if (desactivando() === paquete.id) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
@@ -114,5 +115,5 @@
   </div>
 </section>
 
-<vp-paquete-crear-modal #crearModal (creado)="paqueteCreado($event)" />
+<vp-paquete-crear-modal #crearModal (actualizado)="paqueteGuardado($event, true)" (creado)="paqueteGuardado($event)" />
 <vp-paquete-detalle-modal #detalleModal (actualizado)="recargar()" />
