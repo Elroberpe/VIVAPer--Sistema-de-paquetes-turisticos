@@ -223,6 +223,31 @@ class PaqueteControllerIntegrationTests {
         mockMvc.perform(get("/api/paquetes/" + paqueteId + "/imagen")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin))
                 .andExpect(status().isOk());
+
+        // Si el destino está inactivo, no se puede reactivar el paquete -> 409
+        var destino = destinoRepository.findById(destinoActivoId).orElseThrow();
+        destino.setEstado(false);
+        destinoRepository.saveAndFlush(destino);
+        mockMvc.perform(patch("/api/paquetes/" + paqueteId + "/estado")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"PUBLICADO\"}"))
+                .andExpect(status().isConflict());
+
+        // Con destino activo, reactivar paquete (INACTIVO -> PUBLICADO) -> 200 y vuelve al catálogo público
+        destino.setEstado(true);
+        destinoRepository.saveAndFlush(destino);
+        mockMvc.perform(patch("/api/paquetes/" + paqueteId + "/estado")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"PUBLICADO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PUBLICADO"));
+
+        mockMvc.perform(get("/api/public/paquetes/" + paqueteId))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/paquetes/" + paqueteId + "/imagen"))
+                .andExpect(status().isOk());
     }
 
     private MockMultipartFile edicion(int dias, long servicio) {

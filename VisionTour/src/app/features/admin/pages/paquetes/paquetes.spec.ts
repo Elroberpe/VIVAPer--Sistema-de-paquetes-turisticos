@@ -182,7 +182,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(crear.dialog().nativeElement.open).toBe(false);
   });
 
-  it('consulta detalle admin y desactiva paquete PUBLICADO con confirmación', async () => {
+  it('consulta detalle admin, desactiva paquete PUBLICADO y reactiva paquete INACTIVO con confirmación', async () => {
     await abrir();
     const det = vista.detalleModal();
     det.abrir(10);
@@ -193,7 +193,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(det.dialog().nativeElement.textContent).toContain('Turismo Express');
 
     // Desactiva paquete con confirmación.
-    const des = det.desactivar();
+    const des = det.cambiarEstado();
     await vi.waitFor(() => {
       const patch = http.expectOne('/api/paquetes/10/estado');
       expect(patch.request.method).toBe('PATCH');
@@ -201,8 +201,47 @@ describe('Panel Admin — Paquetes', () => {
       patch.flush({ ...detalle, estado: 'INACTIVO' });
     });
     await des;
+    http.expectOne(r => r.url === '/api/paquetes').flush({
+      ...pagina,
+      content: [{ ...pagina.content[0], estado: 'INACTIVO' }]
+    });
+    await renderizar();
+    expect(det.dialog().nativeElement.textContent).toContain('Activar paquete');
+
+    // Reactiva paquete INACTIVO desde el modal de detalle.
+    const act = det.cambiarEstado();
+    await vi.waitFor(() => {
+      const patch = http.expectOne('/api/paquetes/10/estado');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ estado: 'PUBLICADO' });
+      patch.flush({ ...detalle, estado: 'PUBLICADO' });
+    });
+    await act;
     http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
-    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra botón Activar en la tabla para un paquete INACTIVO y envía PATCH PUBLICADO', async () => {
+    await abrir();
+    const botonActivar = () => harness.routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label="Activar paquete Machu Picchu Clásico"]');
+    vista.recargar();
+    http.expectOne(r => r.url === '/api/paquetes').flush({
+      ...pagina,
+      content: [{ ...pagina.content[0], estado: 'INACTIVO' }]
+    });
+    await renderizar();
+
+    expect(botonActivar()).not.toBeNull();
+    botonActivar()!.click();
+    await vi.waitFor(() => {
+      const patch = http.expectOne('/api/paquetes/10/estado');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ estado: 'PUBLICADO' });
+      patch.flush({ ...detalle, estado: 'PUBLICADO' });
+    });
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(vista.mensaje()).toContain('activado correctamente');
   });
 
   it('organiza el detalle en cuatro secciones, muestra la disponibilidad sin formulario de alta y abre en Info general', async () => {

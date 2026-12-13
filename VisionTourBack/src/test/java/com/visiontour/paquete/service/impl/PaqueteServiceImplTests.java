@@ -356,20 +356,37 @@ class PaqueteServiceImplTests {
     }
 
     @Test
-    void cambiarEstadoUsaLockYSoloPermitePublicadoAInactivo() {
-        PaqueteTuristico publicado = paquete(10L, "Cusco", EstadoPaquete.PUBLICADO, 2);
-        when(paqueteRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(publicado));
-        when(paqueteRepository.saveAndFlush(publicado)).thenReturn(publicado);
+    void cambiarEstadoUsaLockYPermiteTransicionesPublicadoInactivoValidandoDestino() {
+        PaqueteTuristico paquete = paquete(10L, "Cusco", EstadoPaquete.PUBLICADO, 2);
+        when(paqueteRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(paquete));
+        when(paqueteRepository.saveAndFlush(paquete)).thenReturn(paquete);
         when(paqueteServicioRepository.findByPaqueteIdConDetalle(10L)).thenReturn(List.of());
         when(itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(10L)).thenReturn(List.of());
         when(salidaProgramadaRepository.findByPaqueteIdOrderByFechaSalidaAsc(10L)).thenReturn(List.of());
 
-        PaqueteDetalleResponse res = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO));
-        assertThat(res.estado()).isEqualTo(EstadoPaquete.INACTIVO);
+        // PUBLICADO -> INACTIVO permitido
+        PaqueteDetalleResponse desactivado = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO));
+        assertThat(desactivado.estado()).isEqualTo(EstadoPaquete.INACTIVO);
 
-        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
-                .isInstanceOf(ConflictoNegocioException.class);
+        // Repetir INACTIVO o pasar a BORRADOR -> 409
         assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO)))
+                .isInstanceOf(ConflictoNegocioException.class);
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.BORRADOR)))
+                .isInstanceOf(ConflictoNegocioException.class);
+
+        // INACTIVO -> PUBLICADO rechazado si el destino está inactivo
+        paquete.getDestino().setEstado(false);
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasMessageContaining("destino");
+
+        // INACTIVO -> PUBLICADO permitido cuando el destino está activo
+        paquete.getDestino().setEstado(true);
+        PaqueteDetalleResponse reactivado = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO));
+        assertThat(reactivado.estado()).isEqualTo(EstadoPaquete.PUBLICADO);
+
+        // Repetir PUBLICADO -> 409
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
                 .isInstanceOf(ConflictoNegocioException.class);
     }
 
