@@ -105,8 +105,8 @@ export class PaquetesAdmin {
   limpiar() { void this.router.navigate([], { relativeTo: this.route, queryParams: {} }); }
   recargar() { this.recarga.next(); }
 
-  paqueteCreado(paquete: PaqueteResumenResponse) {
-    this.mensaje.set(`Paquete "${paquete.nombre}" publicado correctamente.`);
+  paqueteGuardado(paquete: PaqueteResumenResponse, edicion = false) {
+    this.mensaje.set(`Paquete "${paquete.nombre}" ${edicion ? 'actualizado' : 'publicado'} correctamente.`);
     this.errorAccion.set('');
     this.recargar();
   }

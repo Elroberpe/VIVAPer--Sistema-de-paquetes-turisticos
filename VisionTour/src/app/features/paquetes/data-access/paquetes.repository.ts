@@ -1,5 +1,6 @@
 import { Observable } from 'rxjs';
 import {
+  ActualizarPaqueteRequest,
   CrearPaqueteRequest,
   EstadoPaquete,
   PaqueteDetallePublicoResponse,
@@ -18,6 +19,7 @@ export abstract class PaquetesRepository {
   abstract detallePublico(id: number): Observable<PaqueteDetallePublicoResponse>;
   abstract listarAdmin(filtros?: PaqueteFiltroRequest): Observable<PaquetesPaginaResponse>;
   abstract detalleAdmin(id: number): Observable<PaqueteDetalleResponse>;
+  abstract actualizar(id: number, datos: ActualizarPaqueteRequest, imagen: File | null): Observable<PaqueteDetalleResponse>;
   abstract crear(datos: CrearPaqueteRequest, imagen: File): Observable<PaqueteDetalleResponse>;
   abstract cambiarEstado(id: number, estado: EstadoPaquete): Observable<PaqueteDetalleResponse>;
   abstract agregarSalida(id: number, salida: SalidaProgramadaRequest): Observable<SalidaProgramadaResponse>;

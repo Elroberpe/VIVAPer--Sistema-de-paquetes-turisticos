@@ -38,6 +38,28 @@ class PaqueteImagenStorageServiceTests {
     }
 
     @Test
+    void reemplazoConservaLaImagenAnteriorHastaConfirmarLaTransaccion() throws IOException {
+        var foto = new MockMultipartFile("imagen", "foto.png", "image/png", crearImagen("png"));
+        String anterior = storageService.guardar(foto);
+        for (boolean confirmar : new boolean[]{false, true}) {
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                String nueva = storageService.guardar(foto);
+                storageService.programarEliminacionTrasCommit(anterior);
+                assertThat(tempDir.resolve(anterior)).exists();
+                var callbacks = TransactionSynchronizationManager.getSynchronizations();
+                if (confirmar) callbacks.forEach(TransactionSynchronization::afterCommit);
+                callbacks.forEach(callback -> callback.afterCompletion(confirmar
+                        ? TransactionSynchronization.STATUS_COMMITTED : TransactionSynchronization.STATUS_ROLLED_BACK));
+                assertThat(Files.exists(tempDir.resolve(anterior))).isEqualTo(!confirmar);
+                assertThat(Files.exists(tempDir.resolve(nueva))).isEqualTo(confirmar);
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+        }
+    }
+
+    @Test
     void guardaYCargaImagenJpgRealConMimeFijo() throws IOException {
         byte[] jpg = crearImagen("jpg");
         var archivo = new MockMultipartFile("imagen", "foto.jpeg", "image/jpeg", jpg);
