@@ -1,0 +1,432 @@
+<section aria-labelledby="gestion-titulo">
+  <div class="management-heading">
+    <div>
+      <span class="management-eyebrow">SEGUIMIENTO Y CONTROL</span>
+      <h1 id="gestion-titulo">Reportes</h1>
+      <p>Consulta y exporta los reportes mensuales de ingresos, devoluciones, reservas, pagos, paquetes y destinos.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-brand create-button" type="button" [disabled]="exportando() !== null" (click)="exportar('CSV')">
+        @if (exportando() === 'CSV') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Exportando… }
+        @else { <i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar CSV }
+      </button>
+      <button class="btn btn-primary create-button" type="button" [disabled]="exportando() !== null" (click)="exportar('XLSX')">
+        @if (exportando() === 'XLSX') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Exportando… }
+        @else { <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Exportar Excel }
+      </button>
+    </div>
+  </div>
+
+  @if (errorExportacion()) {
+    <div class="report-error-banner" role="alert">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <span>{{ errorExportacion() }}</span>
+    </div>
+  }
+
+  <!-- Tarjetas de resumen provenientes directamente del objeto resumen del backend -->
+  @if (fuente().resultado; as res) {
+    @switch (res.tipo) {
+      @case ('INGRESOS') {
+        <div class="stats-grid stats-grid-4">
+          <article class="stat-card">
+            <div class="stat-top"><span>Cobros aprobados</span><span class="stat-icon blue"><i class="bi bi-receipt" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.cantidadCobros }}</strong>
+            <small><span></span>{{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ingresos brutos</span><span class="stat-icon green"><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalIngresosBrutos | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Cobros aprobados en el mes</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Devoluciones completadas</span><span class="stat-icon orange"><i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalEgresosDevoluciones | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Egresos transferidos en el mes</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ingreso neto</span><span class="stat-icon green"><i class="bi bi-cash-stack" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.ingresoNeto | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Conciliación mensual</small>
+          </article>
+        </div>
+      }
+      @case ('DEVOLUCIONES') {
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span>Total devoluciones</span><span class="stat-icon blue"><i class="bi bi-arrow-return-left" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalDevoluciones }}</strong>
+            <small><span></span>Solicitadas en {{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ya devuelto (completadas)</span><span class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalDevueltoCompletadas | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Transferido al cliente</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Pendiente por transferir</span><span class="stat-icon orange"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalPendientePorTransferir | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>En espera de ejecución</small>
+          </article>
+        </div>
+      }
+      @case ('RESERVAS') {
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span>Total reservas</span><span class="stat-icon blue"><i class="bi bi-calendar-check" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalReservas }}</strong>
+            <small><span></span>Registradas en {{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Total viajeros</span><span class="stat-icon orange"><i class="bi bi-people" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalViajeros }}</strong>
+            <small><span></span>Pasajeros del periodo</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Monto confirmado</span><span class="stat-icon green"><i class="bi bi-currency-dollar" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.montoConfirmado | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Solo reservas confirmadas</small>
+          </article>
+        </div>
+      }
+      @case ('PAGOS') {
+        <div class="stats-grid stats-grid-4">
+          <article class="stat-card">
+            <div class="stat-top"><span>Total pagos</span><span class="stat-icon blue"><i class="bi bi-credit-card" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalPagos }}</strong>
+            <small><span></span>Enviados en {{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Aprobados</span><span class="stat-icon green"><i class="bi bi-check-circle" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.aprobados }}</strong>
+            <small><span></span>Comprobantes validados</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>En revisión</span><span class="stat-icon orange"><i class="bi bi-clock" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.enRevision }}</strong>
+            <small><span></span>Pendientes de validar</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Rechazados</span><span class="stat-icon orange"><i class="bi bi-x-circle" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.rechazados }}</strong>
+            <small><span></span>Comprobantes observados</small>
+          </article>
+        </div>
+      }
+      @case ('PAQUETES') {
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span>Paquetes con actividad</span><span class="stat-icon blue"><i class="bi bi-suitcase-lg" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalPaquetes }}</strong>
+            <small><span></span>Con reservas en {{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Viajeros confirmados</span><span class="stat-icon orange"><i class="bi bi-people" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalViajerosConfirmados }}</strong>
+            <small><span></span>Reservas confirmadas</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ingresos generados</span><span class="stat-icon green"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalIngresosGenerados | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>Total del mes</small>
+          </article>
+        </div>
+      }
+      @case ('DESTINOS') {
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span>Destinos con actividad</span><span class="stat-icon blue"><i class="bi bi-geo-alt" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalDestinos }}</strong>
+            <small><span></span>Con reservas en {{ etiquetaPeriodo() }}</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Viajeros confirmados</span><span class="stat-icon orange"><i class="bi bi-people" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalViajerosConfirmados }}</strong>
+            <small><span></span>Reservas confirmadas</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ingresos generados</span><span class="stat-icon green"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span></div>
+            <strong>{{ res.data.resumen.totalIngresosGenerados | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <small><span></span>100% participación del mes</small>
+          </article>
+        </div>
+      }
+    }
+  }
+
+  <div class="records-card" [attr.aria-busy]="fuente().cargando">
+    <div class="records-heading">
+      <div>
+        <h2>
+          Detalle del periodo: {{ etiquetaPeriodo() }}
+          @if (!fuente().cargando && !fuente().error) { <span>{{ cantidadFilas() }}</span> }
+        </h2>
+      </div>
+    </div>
+
+    <div class="records-toolbar">
+      <div class="status-tabs" role="tablist" aria-label="Tipo de reporte mensual">
+        @for (tab of tabs; track tab.id) {
+          <button type="button" role="tab" [attr.aria-selected]="filtros().tipo === tab.id" [class.active]="filtros().tipo === tab.id" (click)="seleccionarTipo(tab.id)">
+            {{ tab.etiqueta }}
+          </button>
+        }
+      </div>
+      <div class="search-and-filters">
+        <select class="form-select period-select" aria-label="Seleccionar mes" [value]="filtros().mes" (change)="cambiarMes($any($event.target).value)">
+          @for (m of meses; track m.valor) {
+            <option [value]="m.valor">{{ m.etiqueta }}</option>
+          }
+        </select>
+        <select class="form-select year-select" aria-label="Seleccionar año" [value]="filtros().anio" (change)="cambiarAnio($any($event.target).value)">
+          @for (a of anios; track a) {
+            <option [value]="a">{{ a }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (fuente().cargando) {
+      <div class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando reporte…</div>
+    } @else if (fuente().error) {
+      <div class="empty-state" role="alert">
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        <h2>No pudimos cargar el reporte.</h2>
+        <p>{{ fuente().error }}</p>
+        <button class="btn btn-outline-brand" type="button" (click)="recargar()">Volver a intentar</button>
+      </div>
+    } @else if (!cantidadFilas()) {
+      <div class="empty-state">
+        <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>
+        <h2>Sin movimientos en {{ etiquetaPeriodo() }}</h2>
+        <p>No se registraron datos para este reporte en el periodo seleccionado. Aún puedes exportar el archivo con encabezados.</p>
+      </div>
+    } @else if (fuente().resultado; as res) {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla del reporte">
+        @switch (res.tipo) {
+          @case ('INGRESOS') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reserva / Cliente</th>
+                  <th scope="col">Paquete</th>
+                  <th scope="col">Fecha aprobación</th>
+                  <th scope="col">Salida</th>
+                  <th scope="col">Método / Cuenta</th>
+                  <th scope="col">Referencia</th>
+                  <th scope="col">Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.reservaId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.reservaId }}</span>
+                        <div><strong>{{ f.cliente }}</strong></div>
+                      </div>
+                    </td>
+                    <td><span class="secondary-cell">{{ f.paquete }}</span></td>
+                    <td><span class="secondary-cell">{{ f.fechaAprobacion | date:'dd/MM/yyyy HH:mm' }}</span></td>
+                    <td><span class="secondary-cell">{{ f.fechaSalida }}</span></td>
+                    <td>
+                      <span class="secondary-cell">{{ etiquetasMetodo[f.metodoPago] }}</span>
+                      @if (f.cuentaReceptora) { <small class="d-block text-muted">{{ etiquetasCuenta[f.cuentaReceptora] }}</small> }
+                    </td>
+                    <td><span class="secondary-cell">{{ f.referenciaOperacion || '—' }}</span></td>
+                    <td><span class="price-cell">{{ f.montoIngresado | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @case ('DEVOLUCIONES') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Devolución / Cliente</th>
+                  <th scope="col">Paquete</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Solicitud</th>
+                  <th scope="col">Fecha devolución</th>
+                  <th scope="col">Método / Referencia</th>
+                  <th scope="col">Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.devolucionId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.devolucionId }}</span>
+                        <div><strong>{{ f.cliente }}</strong><small>Reserva #{{ f.reservaId }}</small></div>
+                      </div>
+                    </td>
+                    <td><span class="secondary-cell">{{ f.paquete }}</span></td>
+                    <td><span class="status-pill" [class]="claseDevolucion(f.estado)">{{ etiquetasDevolucion[f.estado] }}</span></td>
+                    <td><span class="secondary-cell">{{ f.fechaSolicitud | date:'dd/MM/yyyy HH:mm' }}</span></td>
+                    <td><span class="secondary-cell">{{ f.fechaDevolucion ? (f.fechaDevolucion | date:'dd/MM/yyyy HH:mm') : 'Pendiente' }}</span></td>
+                    <td>
+                      <span class="secondary-cell">{{ f.metodoDevolucion ? etiquetasMetodo[f.metodoDevolucion] : '—' }}</span>
+                      @if (f.referenciaOperacion) { <small class="d-block text-muted">{{ f.referenciaOperacion }}</small> }
+                    </td>
+                    <td><span class="price-cell">{{ f.montoDevuelto | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @case ('RESERVAS') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reserva / Cliente</th>
+                  <th scope="col">Paquete / Destino</th>
+                  <th scope="col">Salida</th>
+                  <th scope="col">Personas</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Estado reserva</th>
+                  <th scope="col">Estado pago</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.reservaId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.reservaId }}</span>
+                        <div><strong>{{ f.cliente }}</strong><small>{{ f.fechaReserva | date:'dd/MM/yyyy HH:mm' }}</small></div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="secondary-cell">{{ f.paquete }}</span>
+                      <small class="d-block text-muted">{{ f.destino }}</small>
+                    </td>
+                    <td><span class="secondary-cell">{{ f.fechaSalida }}</span></td>
+                    <td><span class="secondary-cell">{{ f.cantidadPersonas }}</span></td>
+                    <td><span class="price-cell">{{ f.precioTotal | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                    <td><span class="status-pill" [class]="claseReserva(f.estadoReserva)">{{ etiquetasReserva[f.estadoReserva] }}</span></td>
+                    <td><span class="status-pill" [class]="clasePago(f.estadoPago)">{{ f.estadoPago ? etiquetasPago[f.estadoPago] : 'Sin pago' }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @case ('PAGOS') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Pago / Cliente</th>
+                  <th scope="col">Paquete</th>
+                  <th scope="col">Monto</th>
+                  <th scope="col">Método / Ver.</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Envío / Revisión</th>
+                  <th scope="col">Referencia / Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.pagoId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.pagoId }}</span>
+                        <div><strong>{{ f.cliente }}</strong><small>Reserva #{{ f.reservaId }}</small></div>
+                      </div>
+                    </td>
+                    <td><span class="secondary-cell">{{ f.paquete }}</span></td>
+                    <td><span class="price-cell">{{ f.montoReserva | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                    <td><span class="secondary-cell">{{ etiquetasMetodo[f.metodoPago] }} (v{{ f.numeroVersion }})</span></td>
+                    <td><span class="status-pill" [class]="clasePago(f.estadoPago)">{{ etiquetasPago[f.estadoPago] }}</span></td>
+                    <td>
+                      <span class="secondary-cell">{{ f.fechaEnvio | date:'dd/MM/yyyy HH:mm' }}</span>
+                      @if (f.fechaRevision) { <small class="d-block text-muted">Rev: {{ f.fechaRevision | date:'dd/MM/yyyy HH:mm' }}</small> }
+                    </td>
+                    <td>
+                      <span class="secondary-cell">{{ f.referenciaOperacion || '—' }}</span>
+                      @if (f.motivoRechazo) { <small class="d-block text-danger">{{ f.motivoRechazo }}</small> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @case ('PAQUETES') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Paquete / Destino</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Precio actual</th>
+                  <th scope="col">Confirmadas</th>
+                  <th scope="col">Viajeros</th>
+                  <th scope="col">Cancel. / Venc.</th>
+                  <th scope="col">Ingresos del mes</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.paqueteId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.paqueteId }}</span>
+                        <div><strong>{{ f.paquete }}</strong><small>{{ f.destino }}</small></div>
+                      </div>
+                    </td>
+                    <td><span class="status-pill" [class]="clasePaquete(f.estadoActual)">{{ f.estadoActual }}</span></td>
+                    <td><span class="price-cell">{{ f.precioActual | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                    <td><span class="secondary-cell">{{ f.reservasConfirmadas }}</span></td>
+                    <td><span class="secondary-cell">{{ f.viajerosConfirmados }}</span></td>
+                    <td><span class="secondary-cell">{{ f.canceladasOVencidas }}</span></td>
+                    <td><span class="price-cell">{{ f.ingresosGenerados | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @case ('DESTINOS') {
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Destino / Ubicación</th>
+                  <th scope="col">Paquetes publicados</th>
+                  <th scope="col">Confirmadas</th>
+                  <th scope="col">Viajeros</th>
+                  <th scope="col">Ingresos del mes</th>
+                  <th scope="col">Participación</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of res.data.filas; track f.destinoId) {
+                  <tr>
+                    <td>
+                      <div class="record-primary">
+                        <span class="record-symbol">#{{ f.destinoId }}</span>
+                        <div><strong>{{ f.destino }}</strong><small>{{ f.ubicacion }}</small></div>
+                      </div>
+                    </td>
+                    <td><span class="secondary-cell">{{ f.paquetesPublicados }}</span></td>
+                    <td><span class="secondary-cell">{{ f.reservasConfirmadas }}</span></td>
+                    <td><span class="secondary-cell">{{ f.viajerosConfirmados }}</span></td>
+                    <td><span class="price-cell">{{ f.ingresosGenerados | currency:'PEN':'symbol':'1.2-2' }}</span></td>
+                    <td><span class="status-pill badge-pending">{{ f.participacionPorcentaje | number:'1.2-2' }}%</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      </div>
+
+      <div class="table-footer">
+        <span role="status">Mostrando <strong>{{ cantidadFilas() }}</strong> {{ cantidadFilas() === 1 ? 'registro' : 'registros' }} en <strong>{{ etiquetaPeriodo() }}</strong></span>
+        <span class="secondary-cell">Solo lectura · Hora oficial de Perú</span>
+      </div>
+    }
+  </div>
+</section>

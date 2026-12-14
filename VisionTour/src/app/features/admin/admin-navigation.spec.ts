@@ -24,7 +24,7 @@ describe('Navegación administrativa', () => {
     await TestBed.inject(AuthSessionService).ingresar(DEMO_CORREO, DEMO_CLAVE);
     const harness = await RouterTestingHarness.create('/admin/usuarios');
     TestBed.inject(HttpTestingController).expectOne(request => request.url === '/api/usuarios').flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
-    expect(Array.from(harness.routeNativeElement!.querySelectorAll('nav[aria-label="Secciones del panel"] a')).map(a => a.textContent?.trim())).toEqual(['Usuarios', 'Paquetes', 'Destinos', 'Servicios', 'Proveedores', 'Reservas']);
+    expect(Array.from(harness.routeNativeElement!.querySelectorAll('nav[aria-label="Secciones del panel"] a')).map(a => a.textContent?.trim())).toEqual(['Usuarios', 'Paquetes', 'Destinos', 'Servicios', 'Proveedores', 'Reservas', 'Reportes']);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Usuarios');
     expect(harness.routeNativeElement?.querySelector('vp-header')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('vp-footer')).toBeNull();
@@ -53,5 +53,8 @@ describe('Navegación administrativa', () => {
     await harness.navigateByUrl('/admin/reservas');
     expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
     TestBed.inject(HttpTestingController).expectNone(request => request.url === '/api/reservas');
+    await harness.navigateByUrl('/admin/reportes');
+    expect(harness.routeNativeElement?.textContent).toContain('Esta sección requiere otro permiso.');
+    TestBed.inject(HttpTestingController).expectNone(request => request.url.startsWith('/api/admin/reportes'));
   });
 });
