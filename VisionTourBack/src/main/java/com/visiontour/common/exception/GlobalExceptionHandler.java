@@ -45,8 +45,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.CONFLICT, request);
     }
 
-    @ExceptionHandler({ConstraintViolationException.class, IllegalArgumentException.class})
-    public ResponseEntity<Object> handleBadRequestException(Exception exception, WebRequest request) {
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Object> handleConstraintViolationException(
+            ConstraintViolationException exception, WebRequest request) {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
     }
 
@@ -158,9 +159,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 || exception instanceof ConflictoNegocioException
                 || exception instanceof ArchivoDemasiadoGrandeException
                 || exception instanceof FormatoArchivoNoSoportadoException) {
-            return exception.getMessage();
-        }
-        if (exception instanceof IllegalArgumentException && exception.getMessage() != null && !exception.getMessage().isBlank()) {
             return exception.getMessage();
         }
         if (exception instanceof ConstraintViolationException) {

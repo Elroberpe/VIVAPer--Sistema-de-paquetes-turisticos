@@ -1,5 +1,6 @@
 package com.visiontour.reporte.service.impl;
 
+import com.visiontour.common.exception.SolicitudInvalidaException;
 import com.visiontour.devolucion.enums.EstadoDevolucion;
 import com.visiontour.pago.enums.CuentaReceptora;
 import com.visiontour.pago.enums.MetodoPago;
@@ -81,7 +82,8 @@ public class ReporteServiceImpl implements ReporteService {
         BigDecimal egresosScale = egresosDevoluciones.setScale(2, RoundingMode.HALF_UP);
         BigDecimal ingresoNeto = ingresosBrutos.subtract(egresosScale).setScale(2, RoundingMode.HALF_UP);
 
-        long cantidadCobros = filas.size() + (abonosRetenidas.compareTo(BigDecimal.ZERO) > 0 ? 1L : 0L);
+        // Cantidad real de cobros aprobados del mes (evita sumar +1 artificial por devoluciones).
+        long cantidadCobros = filas.size();
 
         ResumenIngresosReporte resumen = new ResumenIngresosReporte(
                 cantidadCobros,
@@ -215,7 +217,7 @@ public class ReporteServiceImpl implements ReporteService {
         FormatoReporte formatoFinal = formato == null ? FormatoReporte.XLSX : formato;
         ReporteExportador exportador = exportadores.get(formatoFinal);
         if (exportador == null) {
-            throw new IllegalArgumentException("Formato de exportación no soportado: " + formatoFinal);
+            throw new SolicitudInvalidaException("Formato de exportación no soportado: " + formatoFinal);
         }
 
         ReporteTabular tabular = construirTabular(tipo, anio, mes);
@@ -357,7 +359,7 @@ public class ReporteServiceImpl implements ReporteService {
                     ));
                 }
                 List<Object> totales = List.of(
-                        "TOTAL PAGOS", rep.resumen().totalPagos(), "", "", BigDecimal.ZERO,
+                        "TOTAL PAGOS", rep.resumen().totalPagos(), "", "", "",
                         "", "", "", "", "", "", "", ""
                 );
                 yield new ReporteTabular(
@@ -388,7 +390,7 @@ public class ReporteServiceImpl implements ReporteService {
                     ));
                 }
                 List<Object> totales = List.of(
-                        "TOTAL", "", "", "", BigDecimal.ZERO, "",
+                        "TOTAL", "", "", "", "", "",
                         rep.resumen().totalViajerosConfirmados(),
                         "",
                         nz(rep.resumen().totalIngresosGenerados())

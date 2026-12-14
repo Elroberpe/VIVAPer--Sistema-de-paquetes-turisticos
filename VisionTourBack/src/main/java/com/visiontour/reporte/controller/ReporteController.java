@@ -1,5 +1,6 @@
 package com.visiontour.reporte.controller;
 
+import com.visiontour.common.exception.SolicitudInvalidaException;
 import com.visiontour.reporte.dto.ArchivoReporteResponse;
 import com.visiontour.reporte.dto.ReporteDestinosResponse;
 import com.visiontour.reporte.dto.ReporteDevolucionesResponse;
@@ -112,12 +113,12 @@ public class ReporteController {
 
     private TipoReporte parseTipo(String tipo) {
         if (tipo == null || tipo.isBlank()) {
-            throw new IllegalArgumentException("Tipo de reporte inválido");
+            throw new SolicitudInvalidaException("Tipo de reporte inválido.");
         }
         try {
             return TipoReporte.valueOf(tipo.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Tipo de reporte no soportado: " + tipo, ex);
+            throw new SolicitudInvalidaException("Tipo de reporte no soportado: " + tipo);
         }
     }
 
@@ -128,7 +129,7 @@ public class ReporteController {
         try {
             return FormatoReporte.valueOf(formato.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Formato de exportación no soportado: " + formato, ex);
+            throw new SolicitudInvalidaException("Formato de exportación no soportado: " + formato);
         }
     }
 }
