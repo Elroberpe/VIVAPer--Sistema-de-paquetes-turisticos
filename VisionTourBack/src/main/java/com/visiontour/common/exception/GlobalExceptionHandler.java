@@ -5,15 +5,16 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import com.visiontour.usuario.exception.DatosUsuarioDuplicadosException;
 import com.visiontour.proveedor.exception.ConflictoProveedorException;
 import com.visiontour.proveedor.exception.DatosProveedorInvalidosException;
 import com.visiontour.proveedor.exception.ProveedorRecursoNoEncontradoException;
+import com.visiontour.usuario.exception.DatosUsuarioDuplicadosException;
 import com.visiontour.usuario.exception.PasswordActualIncorrectaException;
 import com.visiontour.usuario.exception.PasswordReutilizadaException;
 import com.visiontour.usuario.exception.RolNoValidoException;
 import com.visiontour.usuario.exception.UltimoAdministradorActivoException;
 
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -42,6 +43,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleDataIntegrityViolation(
             DataIntegrityViolationException exception, WebRequest request) {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.CONFLICT, request);
+    }
+
+    @ExceptionHandler({ConstraintViolationException.class, IllegalArgumentException.class})
+    public ResponseEntity<Object> handleBadRequestException(Exception exception, WebRequest request) {
+        return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
     }
 
     @ExceptionHandler(Exception.class)
@@ -89,7 +95,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return "PASSWORD_REUTILIZADA";
         }
         if (exception instanceof MethodArgumentNotValidException
-                || exception instanceof HandlerMethodValidationException) {
+                || exception instanceof HandlerMethodValidationException
+                || exception instanceof ConstraintViolationException) {
             return "ERROR_VALIDACION";
         }
         if (exception instanceof ConflictoNegocioException conflicto
@@ -152,6 +159,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 || exception instanceof ArchivoDemasiadoGrandeException
                 || exception instanceof FormatoArchivoNoSoportadoException) {
             return exception.getMessage();
+        }
+        if (exception instanceof IllegalArgumentException && exception.getMessage() != null && !exception.getMessage().isBlank()) {
+            return exception.getMessage();
+        }
+        if (exception instanceof ConstraintViolationException) {
+            return "Los parámetros de la solicitud no son válidos.";
         }
 
         if (exception instanceof MaxUploadSizeExceededException) {
@@ -225,6 +238,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             });
             validationException.getCrossParameterValidationResults().forEach(error ->
                     addValidationError(errors, "request", error.getDefaultMessage()));
+        } else if (exception instanceof ConstraintViolationException violationException) {
+            violationException.getConstraintViolations().forEach(violation -> {
+                String rawPath = violation.getPropertyPath() == null ? "request" : violation.getPropertyPath().toString();
+                int lastDot = rawPath.lastIndexOf('.');
+                String field = lastDot >= 0 && lastDot < rawPath.length() - 1
+                        ? rawPath.substring(lastDot + 1)
+                        : rawPath;
+                addValidationError(errors, field.isBlank() ? "request" : field, violation.getMessage());
+            });
         }
 
         return errors;
