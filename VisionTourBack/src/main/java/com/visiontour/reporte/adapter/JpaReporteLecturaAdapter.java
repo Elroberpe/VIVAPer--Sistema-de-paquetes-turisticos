@@ -19,6 +19,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -85,13 +86,14 @@ public class JpaReporteLecturaAdapter implements ReporteLecturaPort {
 
     @Override
     public BigDecimal sumarIngresosRetenidasConAbono(LocalDateTime inicio, LocalDateTime finExclusivo) {
+        // Solo compensa abonos recibidos de pagos NO aprobados que luego tuvieron devolución completada,
+        // evitando duplicar el ingreso de pagos APROBADO ya contados en listarIngresosAprobados.
         String sql = """
-                SELECT COALESCE(SUM(r.precio_total - pd.monto_devuelto), 0)
+                SELECT COALESCE(SUM(pd.monto_devuelto), 0)
                 FROM pago_devoluciones pd
                 JOIN pagos pg ON pg.id = pd.pago_id
-                JOIN reservas r ON r.id = pg.reserva_id
                 WHERE pd.estado = 'COMPLETADA'
-                  AND pd.monto_devuelto < r.precio_total
+                  AND pg.estado <> 'APROBADO'
                   AND pd.fecha_devolucion >= :inicio
                   AND pd.fecha_devolucion < :finExclusivo
                 """;
@@ -301,18 +303,11 @@ public class JpaReporteLecturaAdapter implements ReporteLecturaPort {
                 WHERE r.fecha_reserva >= :inicio
                   AND r.fecha_reserva < :finExclusivo
                 GROUP BY p.id, p.nombre, d.nombre, p.estado, p.precio
-                ORDER BY ingresos_generados DESC, p.id ASC
+                ORDER BY COALESCE(SUM(CASE WHEN r.estado = 'CONFIRMADA' THEN r.precio_total ELSE 0 END), 0) DESC, p.id ASC
                 """;
 
-        // Nota: en SQL nativo, si algún motor no acepta el alias en ORDER BY con expresión agregada,
-        // puedes ordenar por SUM(CASE WHEN r.estado = 'CONFIRMADA' THEN r.precio_total ELSE 0 END) DESC.
-        String sqlSeguro = sql.replace(
-                "ORDER BY ingresos_generados DESC, p.id ASC",
-                "ORDER BY COALESCE(SUM(CASE WHEN r.estado = 'CONFIRMADA' THEN r.precio_total ELSE 0 END), 0) DESC, p.id ASC"
-        );
-
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = entityManager.createNativeQuery(sqlSeguro)
+        List<Object[]> rows = entityManager.createNativeQuery(sql)
                 .setParameter("inicio", inicio)
                 .setParameter("finExclusivo", finExclusivo)
                 .getResultList();
@@ -416,7 +411,8 @@ public class JpaReporteLecturaAdapter implements ReporteLecturaPort {
             return ldt;
         }
         if (val instanceof Timestamp ts) {
-            return ts.toLocalDateTime();
+            // Simétrico con spring.jpa.properties.hibernate.jdbc.time_zone=UTC para evitar desfase de zona del JVM.
+            return ts.toInstant().atZone(ZoneOffset.UTC).toLocalDateTime();
         }
         return LocalDateTime.parse(val.toString());
     }
