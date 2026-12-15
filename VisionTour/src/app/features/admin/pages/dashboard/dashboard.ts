@@ -1,4 +1,5 @@
 import { Component, Signal, computed, inject } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -10,7 +11,7 @@ import { DashboardRanking } from '../../components/dashboard-ranking';
 
 @Component({
   selector: 'vp-dashboard-admin',
-  imports: [FormsModule, RouterLink, DashboardEstado, DashboardRanking],
+  imports: [CurrencyPipe, FormsModule, RouterLink, DashboardEstado, DashboardRanking],
   templateUrl: './dashboard.html',
   styleUrls: ['../gestion.css', './dashboard.css']
 })
@@ -24,8 +25,10 @@ export class DashboardAdmin {
   readonly anios = Array.from({ length: Math.max(1, this.hoy.anio - 2019) }, (_, index) => this.hoy.anio - index);
   private readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
-  // Recargas independientes para reintentar un ranking sin afectar al otro.
+  // Recargas independientes para reintentar cada indicador sin afectar a los demás.
   private readonly recargas = {
+    ingresos: new BehaviorSubject(0),
+    egresos: new BehaviorSubject(0),
     paquetes: new BehaviorSubject(0),
     destinos: new BehaviorSubject(0)
   };
@@ -35,8 +38,12 @@ export class DashboardAdmin {
     { equal: (a, b) => a.anio === b.anio && a.mes === b.mes }
   );
   readonly etiquetaPeriodo = computed(() => `${this.meses[this.periodo().mes - 1]} ${this.periodo().anio}`);
+  readonly periodoParcial = computed(() => this.periodo().anio === this.hoy.anio && this.periodo().mes === this.hoy.mes);
+  readonly periodoFuturo = computed(() => this.periodo().anio === this.hoy.anio && this.periodo().mes > this.hoy.mes);
 
-  // Cada ranking consulta su endpoint por separado con switchMap para descartar respuestas obsoletas.
+  // Cada indicador consulta su endpoint por separado con switchMap para descartar respuestas obsoletas.
+  readonly ingresos = this.consultar(this.periodo, periodo => this.repo.ingresos(periodo), 'ingresos');
+  readonly egresos = this.consultar(this.periodo, periodo => this.repo.egresos(periodo), 'egresos');
   readonly paquetes = this.consultar(this.periodo, periodo => this.repo.paquetes(periodo), 'paquetes');
   readonly destinos = this.consultar(this.periodo, periodo => this.repo.destinos(periodo), 'destinos');
 

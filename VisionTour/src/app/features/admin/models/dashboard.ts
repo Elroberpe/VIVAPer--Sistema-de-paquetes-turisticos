@@ -11,6 +11,13 @@ export interface PeriodoDashboard {
   mes: number;
 }
 
+// Respuesta de montos mensuales (ingresos confirmados y egresos por devoluciones).
+export interface MontoDashboard extends PeriodoDashboard {
+  moneda: 'PEN';
+  total: number;
+  consultadoEn: string;
+}
+
 // Estructura común para los rankings (paquetes y destinos) que consume la vista.
 export interface ElementoRankingDashboard {
   id: number;
