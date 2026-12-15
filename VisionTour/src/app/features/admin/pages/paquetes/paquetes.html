@@ -6,8 +6,8 @@
       <p>Publica nuevos paquetes turísticos, consulta sus servicios e itinerarios y gestiona sus disponibilidad programada.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-primary create-button" type="button" [disabled]="desactivando() !== null" (click)="crearModal.abrir()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo paquete</button>
-      <button class="btn btn-outline-brand" type="button" [disabled]="fuente().cargando || desactivando() !== null" (click)="recargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>
+      <button class="btn btn-primary create-button" type="button" [disabled]="cambiando() !== null" (click)="crearModal.abrir()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo paquete</button>
+      <button class="btn btn-outline-brand" type="button" [disabled]="fuente().cargando || cambiando() !== null" (click)="recargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>
     </div>
   </div>
 
@@ -84,12 +84,13 @@
                 </td>
                 <td>
                   <div class="row-actions">
-                    <button class="detail-action" type="button" [disabled]="desactivando() !== null" [attr.aria-label]="'Ver detalle de ' + paquete.nombre" (click)="detalleModal.abrir(paquete.id)"><i class="bi bi-eye" aria-hidden="true"></i></button>
-                    @if (paquete.estado === 'PUBLICADO') {
-                      <button class="state-action" type="button" [disabled]="desactivando() !== null" [attr.aria-label]="'Desactivar paquete ' + paquete.nombre" (click)="desactivar(paquete)">
-                        @if (desactivando() === paquete.id) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
-                        @else { <i class="bi bi-toggle-on" aria-hidden="true"></i> }
-                        Desactivar
+                    <button class="detail-action" type="button" [disabled]="cambiando() !== null" [attr.aria-label]="'Ver detalle de ' + paquete.nombre" (click)="detalleModal.abrir(paquete.id)"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                    <button class="detail-action" type="button" [disabled]="cambiando() !== null" [attr.aria-label]="'Editar ' + paquete.nombre" (click)="crearModal.abrir(paquete.id)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    @if (paquete.estado === 'PUBLICADO' || paquete.estado === 'INACTIVO') {
+                      <button class="state-action" type="button" [disabled]="cambiando() !== null" [attr.aria-label]="(paquete.estado === 'PUBLICADO' ? 'Desactivar' : 'Activar') + ' paquete ' + paquete.nombre" (click)="cambiarEstado(paquete)">
+                        @if (cambiando() === paquete.id) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
+                        @else { <i class="bi" [class.bi-toggle-on]="paquete.estado === 'PUBLICADO'" [class.bi-toggle-off]="paquete.estado === 'INACTIVO'" aria-hidden="true"></i> }
+                        {{ paquete.estado === 'PUBLICADO' ? 'Desactivar' : 'Activar' }}
                       </button>
                     }
                   </div>
@@ -114,5 +115,5 @@
   </div>
 </section>
 
-<vp-paquete-crear-modal #crearModal (creado)="paqueteCreado($event)" />
+<vp-paquete-crear-modal #crearModal (actualizado)="paqueteGuardado($event, true)" (creado)="paqueteGuardado($event)" />
 <vp-paquete-detalle-modal #detalleModal (actualizado)="recargar()" />

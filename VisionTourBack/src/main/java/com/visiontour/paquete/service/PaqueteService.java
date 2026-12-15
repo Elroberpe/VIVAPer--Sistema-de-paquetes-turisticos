@@ -1,5 +1,6 @@
 package com.visiontour.paquete.service;
 
+import com.visiontour.paquete.dto.ActualizarPaqueteRequest;
 import com.visiontour.paquete.dto.CambiarEstadoPaqueteRequest;
 import com.visiontour.paquete.dto.CrearPaqueteRequest;
 import com.visiontour.paquete.dto.PaqueteDetallePublicoResponse;
@@ -20,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 public interface PaqueteService {
 
     PaqueteDetalleResponse crear(CrearPaqueteRequest datos, MultipartFile imagen);
+
+    PaqueteDetalleResponse actualizar(Long id, ActualizarPaqueteRequest datos, MultipartFile imagen);
 
     PaquetesPaginaResponse listar(PaqueteFiltroRequest filtros);
 

@@ -15,7 +15,7 @@
     } @else if (paquete(); as p) {
       <div class="provider-tabs package-detail-tabs" role="tablist" aria-label="Secciones del detalle del paquete" (keydown)="navegarSecciones($event)">
         @for (item of secciones; track item.id) {
-          <button [id]="'paquete-detalle-tab-' + item.id" type="button" role="tab" [attr.aria-controls]="'paquete-detalle-panel-' + item.id" [attr.aria-selected]="seccion() === item.id" [attr.tabindex]="seccion() === item.id ? 0 : -1" [disabled]="desactivando()" (click)="seccion.set(item.id)"><i [class]="'bi ' + item.icono" aria-hidden="true"></i> {{ item.titulo }}</button>
+          <button [id]="'paquete-detalle-tab-' + item.id" type="button" role="tab" [attr.aria-controls]="'paquete-detalle-panel-' + item.id" [attr.aria-selected]="seccion() === item.id" [attr.tabindex]="seccion() === item.id ? 0 : -1" [disabled]="cambiando()" (click)="seccion.set(item.id)"><i [class]="'bi ' + item.icono" aria-hidden="true"></i> {{ item.titulo }}</button>
         }
       </div>
       <div class="package-detail-panel" id="paquete-detalle-panel-general" role="tabpanel" aria-labelledby="paquete-detalle-tab-general" [hidden]="seccion() !== 'general'">
@@ -83,9 +83,13 @@
       @if (errorAccion()) { <div class="form-save-error" role="alert">{{ errorAccion() }}</div> }
 
       <div class="dialog-footer">
-        @if (p.estado === 'PUBLICADO') {
-          <button class="btn btn-outline-danger" type="button" [disabled]="desactivando()" (click)="desactivar()">
-            @if (desactivando()) { Desactivando… } @else { Desactivar paquete }
+        @if (p.estado === 'PUBLICADO' || p.estado === 'INACTIVO') {
+          <button [class]="p.estado === 'PUBLICADO' ? 'btn btn-outline-danger' : 'btn btn-primary'" type="button" [disabled]="cambiando()" (click)="cambiarEstado()">
+            @if (cambiando()) {
+              {{ p.estado === 'PUBLICADO' ? 'Desactivando…' : 'Activando…' }}
+            } @else {
+              {{ p.estado === 'PUBLICADO' ? 'Desactivar paquete' : 'Activar paquete' }}
+            }
           </button>
         }
         <button class="btn btn-outline-brand" type="button" (click)="cerrar()">Cerrar</button>

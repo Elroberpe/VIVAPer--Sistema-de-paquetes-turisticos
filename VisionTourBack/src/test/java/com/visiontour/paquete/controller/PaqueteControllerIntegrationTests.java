@@ -26,13 +26,17 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -43,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -71,6 +76,7 @@ class PaqueteControllerIntegrationTests {
     @Autowired ServicioRepository servicioRepository;
     @Autowired ProveedorServicioRepository proveedorServicioRepository;
     @Autowired JsonMapper jsonMapper;
+    @Autowired JdbcTemplate jdbc;
 
     @MockitoBean
     DisponibilidadSalidaService disponibilidadSalidaService;
@@ -217,6 +223,108 @@ class PaqueteControllerIntegrationTests {
         mockMvc.perform(get("/api/paquetes/" + paqueteId + "/imagen")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin))
                 .andExpect(status().isOk());
+
+        // Si el destino está inactivo, no se puede reactivar el paquete -> 409
+        var destino = destinoRepository.findById(destinoActivoId).orElseThrow();
+        destino.setEstado(false);
+        destinoRepository.saveAndFlush(destino);
+        mockMvc.perform(patch("/api/paquetes/" + paqueteId + "/estado")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"PUBLICADO\"}"))
+                .andExpect(status().isConflict());
+
+        // Con destino activo, reactivar paquete (INACTIVO -> PUBLICADO) -> 200 y vuelve al catálogo público
+        destino.setEstado(true);
+        destinoRepository.saveAndFlush(destino);
+        mockMvc.perform(patch("/api/paquetes/" + paqueteId + "/estado")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estado\":\"PUBLICADO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PUBLICADO"));
+
+        mockMvc.perform(get("/api/public/paquetes/" + paqueteId))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/paquetes/" + paqueteId + "/imagen"))
+                .andExpect(status().isOk());
+    }
+
+    private MockMultipartFile edicion(int dias, long servicio) {
+        return edicion(dias, servicio, 880);
+    }
+
+    private MockMultipartFile edicion(int dias, long servicio, int precio) {
+        String itinerario = IntStream.rangeClosed(1, dias)
+                .mapToObj(i -> "{\"numeroDia\":" + i + ",\"descripcion\":\"Día " + i + "\"}")
+                .collect(Collectors.joining(","));
+        String json = """
+                {"nombre":" Cusco editado ","descripcion":"Tour","precio":%d,"duracionDias":%d,
+                "servicios":[{"proveedorServicioId":%d}],"itinerario":[%s],
+                "destinoId":99999,"estado":"INACTIVO","salidas":[]}
+                """.formatted(precio, dias, servicio, itinerario);
+        return new MockMultipartFile("datos", "", MediaType.APPLICATION_JSON_VALUE, json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void actualizaPaqueteYProtegeReservasYCamposNoEditables() throws Exception {
+        String datos = """
+                {"nombre":"Cusco","descripcion":"Tour","destinoId":%d,"precio":799,"duracionDias":1,
+                "servicios":[{"proveedorServicioId":%d}],"itinerario":[{"numeroDia":1,"descripcion":"Llegada"}],
+                "salidas":[{"fechaSalida":"%s","cuposTotales":15}]}
+                """.formatted(destinoActivoId, proveedorServicioId, LocalDate.now().plusDays(15));
+        var imagen = new MockMultipartFile("imagen", "foto.png", MediaType.IMAGE_PNG_VALUE, crearPng());
+        String admin = "Bearer " + tokenAdmin;
+        var creado = jsonMapper.readTree(mockMvc.perform(multipart("/api/paquetes")
+                        .file(new MockMultipartFile("datos", "", MediaType.APPLICATION_JSON_VALUE, datos.getBytes(StandardCharsets.UTF_8)))
+                        .file(imagen).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long id = creado.get("id").asLong();
+        long salida = creado.get("salidas").get(0).get("id").asLong();
+        String url = "/api/paquetes/" + id;
+        mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(1, proveedorServicioId)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(1, proveedorServicioId))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenCliente))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/paquetes/999999").file(edicion(1, proveedorServicioId))
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(1, 999999))
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.tieneReservas").value(false));
+        var proveedor = proveedorServicioRepository.findById(proveedorServicioId).orElseThrow().getProveedor();
+        proveedor.setEstado(false);
+        proveedorRepository.saveAndFlush(proveedor);
+        for (int dias : new int[]{3, 4, 2}) {
+            mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(dias, proveedorServicioId)).header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Cusco editado"))
+                    .andExpect(jsonPath("$.estado").value("PUBLICADO"))
+                .andExpect(jsonPath("$.destinoId").value(destinoActivoId))
+                    .andExpect(jsonPath("$.salidas[0].id").value(salida))
+                    .andExpect(jsonPath("$.itinerario", hasSize(dias)))
+                .andExpect(jsonPath("$.servicios", hasSize(1)));
+        }
+        jdbc.update("""
+                insert into reservas(cliente_id,salida_id,cantidad_personas,precio_unitario,precio_total,estado,fecha_reserva)
+                values ((select min(id) from usuarios),?,2,880,1760,'CANCELADA',CURRENT_TIMESTAMP)
+                """, salida);
+        mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.tieneReservas").value(true));
+        mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(3, proveedorServicioId)).file(imagen)
+                        .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("DURACION_NO_MODIFICABLE_CON_RESERVAS"));
+        mockMvc.perform(multipart(HttpMethod.PUT, url).file(edicion(2, proveedorServicioId, 910)).file(imagen)
+                        .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.precio").value(910))
+                .andExpect(jsonPath("$.tieneReservas").value(true));
+        assertThat(jdbc.queryForObject("select precio_total from reservas where salida_id=?", Integer.class, salida))
+                .isEqualTo(1760);
     }
 
     private String generarToken(RolNombre rol) {

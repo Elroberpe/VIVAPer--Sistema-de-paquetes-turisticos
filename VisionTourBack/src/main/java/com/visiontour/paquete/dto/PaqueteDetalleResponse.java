@@ -23,6 +23,7 @@ public record PaqueteDetalleResponse(
         LocalDateTime fechaCreacion,
         List<PaqueteServicioResponse> servicios,
         List<ItinerarioDiaResponse> itinerario,
-        List<SalidaProgramadaResponse> salidas
+        List<SalidaProgramadaResponse> salidas,
+        boolean tieneReservas
 ) {
 }

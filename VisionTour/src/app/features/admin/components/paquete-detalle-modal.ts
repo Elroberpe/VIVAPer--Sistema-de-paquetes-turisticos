@@ -6,7 +6,7 @@ import { AlertasService } from '../../../core/services/alertas.service';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { mensajeErrorApi } from '../../../core/http/api-error';
 import { PaquetesRepository } from '../../paquetes/data-access/paquetes.repository';
-import { PaqueteDetalleResponse } from '../../paquetes/models/paquete-api';
+import { EstadoPaquete, PaqueteDetalleResponse } from '../../paquetes/models/paquete-api';
 
 @Component({
   selector: 'vp-paquete-detalle-modal',
@@ -39,7 +39,7 @@ export class PaqueteDetalleModal {
   readonly cargando = signal(false);
   readonly error = signal('');
 
-  readonly desactivando = signal(false);
+  readonly cambiando = signal(false);
   readonly errorAccion = signal('');
 
   constructor() {
@@ -79,7 +79,7 @@ export class PaqueteDetalleModal {
   }
 
   navegarSecciones(event: KeyboardEvent) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || this.desactivando()) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || this.cambiando()) return;
     event.preventDefault();
     const actual = this.secciones.findIndex(s => s.id === this.seccion());
     const indice = event.key === 'Home' ? 0 : event.key === 'End' ? this.secciones.length - 1 : (actual + (event.key === 'ArrowRight' ? 1 : -1) + this.secciones.length) % this.secciones.length;
@@ -98,35 +98,43 @@ export class PaqueteDetalleModal {
     });
   }
 
-  async desactivar() {
+  // Cambia el estado del paquete entre PUBLICADO e INACTIVO desde el modal de detalle.
+  async cambiarEstado() {
     const p = this.paquete();
-    if (!p || p.estado !== 'PUBLICADO' || this.desactivando()) return;
+    if (!p || (p.estado !== 'PUBLICADO' && p.estado !== 'INACTIVO') || this.cambiando()) return;
+    const activar = p.estado === 'INACTIVO';
+    const estadoObjetivo: EstadoPaquete = activar ? 'PUBLICADO' : 'INACTIVO';
+    const accion = activar ? 'Activar' : 'Desactivar';
+    const detalleConfirmacion = activar
+      ? 'Volverá a aparecer en el catálogo público y admitirá nuevas reservas según sus salidas vigentes.'
+      : 'Dejará de aparecer en el catálogo público y no admitirá nuevas reservas, pero conservará las reservas existentes.';
+
     this.errorAccion.set('');
 
     const modal = this.dialog().nativeElement;
     modal.close();
     const confirmado = await this.alertas.confirmar(
-      `¿Desactivar el paquete "${p.nombre}"?`,
-      'Dejará de aparecer en el catálogo público y no admitirá nuevas reservas, pero conservará las reservas existentes.',
-      'Desactivar paquete'
+      `¿${accion} el paquete "${p.nombre}"?`,
+      detalleConfirmacion,
+      `${accion} paquete`
     );
     modal.showModal();
     if (!confirmado) return;
 
-    this.desactivando.set(true);
+    this.cambiando.set(true);
     try {
-      const actualizado = await firstValueFrom(this.repo.cambiarEstado(p.id, 'INACTIVO'));
+      const actualizado = await firstValueFrom(this.repo.cambiarEstado(p.id, estadoObjetivo));
       this.paquete.set(actualizado);
       this.actualizado.emit();
     } catch (error) {
-      this.errorAccion.set(mensajeErrorApi(error, 'No pudimos desactivar el paquete.'));
+      this.errorAccion.set(mensajeErrorApi(error, `No pudimos ${accion.toLowerCase()} el paquete.`));
     } finally {
-      this.desactivando.set(false);
+      this.cambiando.set(false);
     }
   }
 
   async confirmarSalida(): Promise<boolean> {
-    if (this.desactivando()) return false;
+    if (this.cambiando()) return false;
     if (!this.dialog().nativeElement.open) return true;
     this.cerrar();
     return true;
@@ -134,7 +142,7 @@ export class PaqueteDetalleModal {
 
   cerrar(event?: Event) {
     event?.preventDefault();
-    if (this.desactivando()) return;
+    if (this.cambiando()) return;
     this.consulta?.unsubscribe();
     this.consultaImagen?.unsubscribe();
     this.limpiarImagen();

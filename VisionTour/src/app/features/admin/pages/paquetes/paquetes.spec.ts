@@ -103,12 +103,121 @@ describe('Panel Admin — Paquetes', () => {
     return req;
   }
 
-  it('lista paquetes con filtros sin mostrar botones de edición ni reactivación', async () => {
+  it('lista paquetes con filtros y permite abrir la edición', async () => {
     await abrir('/admin/paquetes?estado=PUBLICADO&destinoId=1');
     const texto = harness.routeNativeElement!.textContent ?? '';
     expect(texto).toContain('Machu Picchu Clásico');
     expect(texto).toContain('Desactivar');
-    expect(harness.routeNativeElement!.querySelector('.edit-action')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('[aria-label^="Editar "]')).not.toBeNull();
+  });
+
+  it('edita un paquete con reservas sin cambiar destino, salidas ni imagen', async () => {
+    await abrir();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label^="Editar "]')!.click();
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, tieneReservas: true });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+    const editor = vista.crearModal();
+    expect(editor.form.controls.duracionDias.disabled).toBe(true);
+    expect(editor.serviciosSeleccionados()).toEqual([3]);
+    expect(editor.itinerarioArray.length).toBe(2);
+    editor.form.patchValue({ precio: 880 });
+    editor.irPaso(2);
+    expect(editor.paso()).toBe(2);
+    const envio = editor.guardar();
+    const put = http.expectOne('/api/paquetes/10');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.has('imagen')).toBe(false);
+    const lector = new FileReader();
+    const json = new Promise<string>(resolve => lector.onload = () => resolve(String(lector.result)));
+    lector.readAsText(put.request.body.get('datos'));
+    expect(JSON.parse(await json)).toEqual({
+      nombre: detalle.nombre, subtitulo: detalle.subtitulo, descripcion: detalle.descripcion,
+      precio: 880, duracionDias: 2, servicios: [{ proveedorServicioId: 3 }], itinerario: detalle.itinerario
+    });
+    put.flush({ ...detalle, precio: 880 });
+    await envio;
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(editor.dialog().nativeElement.open).toBe(false);
+  });
+
+  it('permite agregar nuevas salidas al editar un paquete PUBLICADO sin editar las existentes y valida duplicados', async () => {
+    await abrir();
+    const editor = vista.crearModal();
+    editor.abrir(10);
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, tieneReservas: false });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+
+    editor.irPaso(2);
+    editor.irPaso(3);
+    await renderizar();
+    expect(editor.paso()).toBe(3);
+    expect(editor.salidasExistentes().length).toBe(1);
+    expect(editor.salidasArray.length).toBe(0);
+    // Verifica que la salida existente se muestre en inputs de solo lectura (sin tabla ni botón de eliminar).
+    expect(editor.dialog().nativeElement.querySelector('table')).toBeNull();
+    const fechaExistente = editor.dialog().nativeElement.querySelector<HTMLInputElement>('#sal-reg-fecha-20')!;
+    expect(fechaExistente.value).toBe('2026-12-20');
+    expect(fechaExistente.readOnly).toBe(true);
+    expect(fechaExistente.disabled).toBe(true);
+    expect(fechaExistente.closest('.salida-editor-row')?.querySelector('button')).toBeNull();
+
+    // Rechaza una fecha que ya existe en las salidas registradas del paquete.
+    editor.agregarSalida();
+    editor.salidasArray.at(0).patchValue({ fechaSalida: '2026-12-20', cuposTotales: 12 });
+    await editor.guardar();
+    expect(editor.errorSalidas()).toContain('ya está registrada');
+    http.expectNone('/api/paquetes/10');
+
+    // Con una fecha nueva válida, envía PUT y luego POST /api/paquetes/10/salidas.
+    editor.salidasArray.at(0).patchValue({ fechaSalida: '2026-12-28', cuposTotales: 18 });
+    const envio = editor.guardar();
+    const put = http.expectOne('/api/paquetes/10');
+    expect(put.request.method).toBe('PUT');
+    put.flush({ ...detalle, tieneReservas: false });
+
+    await vi.waitFor(() => {
+      const postSalida = http.expectOne('/api/paquetes/10/salidas');
+      expect(postSalida.request.method).toBe('POST');
+      expect(postSalida.request.body).toEqual({ fechaSalida: '2026-12-28', cuposTotales: 18 });
+      postSalida.flush({
+        id: 21, fechaSalida: '2026-12-28', fechaRetorno: '2026-12-29',
+        cuposTotales: 18, cuposDisponibles: 18, estado: 'DISPONIBLE', permiteReservar: true
+      }, { status: 201, statusText: 'Created' });
+    });
+
+    await envio;
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(editor.dialog().nativeElement.open).toBe(false);
+  });
+
+  it('en edición de paquete INACTIVO no permite agregar salidas y pregunta si descarta la edición al cancelar', async () => {
+    await abrir();
+    const editor = vista.crearModal();
+    editor.abrir(10);
+    http.expectOne('/api/paquetes/10').flush({ ...detalle, estado: 'INACTIVO', tieneReservas: false });
+    http.expectOne('/api/paquetes/proveedores-servicios').flush([]);
+    await renderizar();
+
+    editor.irPaso(2);
+    editor.irPaso(3);
+    await renderizar();
+    expect(editor.puedeAgregarSalidas()).toBe(false);
+    editor.agregarSalida();
+    expect(editor.salidasArray.length).toBe(0);
+    expect(editor.dialog().nativeElement.textContent).toContain('Paquete inactivo');
+
+    editor.form.patchValue({ precio: 900 });
+    editor.form.markAsDirty();
+    await editor.cerrar();
+    expect(confirmar).toHaveBeenCalledWith(
+      '¿Descartar esta edición?',
+      'Los cambios no guardados del paquete se perderán.',
+      'Descartar'
+    );
   });
 
   it('completa el wizard de 3 pasos en memoria y envía un único POST /api/paquetes', async () => {
@@ -151,7 +260,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(crear.dialog().nativeElement.open).toBe(false);
   });
 
-  it('consulta detalle admin y desactiva paquete PUBLICADO con confirmación', async () => {
+  it('consulta detalle admin, desactiva paquete PUBLICADO y reactiva paquete INACTIVO con confirmación', async () => {
     await abrir();
     const det = vista.detalleModal();
     det.abrir(10);
@@ -162,7 +271,7 @@ describe('Panel Admin — Paquetes', () => {
     expect(det.dialog().nativeElement.textContent).toContain('Turismo Express');
 
     // Desactiva paquete con confirmación.
-    const des = det.desactivar();
+    const des = det.cambiarEstado();
     await vi.waitFor(() => {
       const patch = http.expectOne('/api/paquetes/10/estado');
       expect(patch.request.method).toBe('PATCH');
@@ -170,8 +279,47 @@ describe('Panel Admin — Paquetes', () => {
       patch.flush({ ...detalle, estado: 'INACTIVO' });
     });
     await des;
+    http.expectOne(r => r.url === '/api/paquetes').flush({
+      ...pagina,
+      content: [{ ...pagina.content[0], estado: 'INACTIVO' }]
+    });
+    await renderizar();
+    expect(det.dialog().nativeElement.textContent).toContain('Activar paquete');
+
+    // Reactiva paquete INACTIVO desde el modal de detalle.
+    const act = det.cambiarEstado();
+    await vi.waitFor(() => {
+      const patch = http.expectOne('/api/paquetes/10/estado');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ estado: 'PUBLICADO' });
+      patch.flush({ ...detalle, estado: 'PUBLICADO' });
+    });
+    await act;
     http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
-    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra botón Activar en la tabla para un paquete INACTIVO y envía PATCH PUBLICADO', async () => {
+    await abrir();
+    const botonActivar = () => harness.routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label="Activar paquete Machu Picchu Clásico"]');
+    vista.recargar();
+    http.expectOne(r => r.url === '/api/paquetes').flush({
+      ...pagina,
+      content: [{ ...pagina.content[0], estado: 'INACTIVO' }]
+    });
+    await renderizar();
+
+    expect(botonActivar()).not.toBeNull();
+    botonActivar()!.click();
+    await vi.waitFor(() => {
+      const patch = http.expectOne('/api/paquetes/10/estado');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ estado: 'PUBLICADO' });
+      patch.flush({ ...detalle, estado: 'PUBLICADO' });
+    });
+    http.expectOne(r => r.url === '/api/paquetes').flush(pagina);
+    await renderizar();
+    expect(vista.mensaje()).toContain('activado correctamente');
   });
 
   it('organiza el detalle en cuatro secciones, muestra la disponibilidad sin formulario de alta y abre en Info general', async () => {

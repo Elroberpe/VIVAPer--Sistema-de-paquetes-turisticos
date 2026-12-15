@@ -91,7 +91,10 @@ export interface SalidaProgramadaResponse {
   permiteReservar: boolean;
 }
 
+export type ActualizarPaqueteRequest = Omit<CrearPaqueteRequest, 'destinoId' | 'salidas'>;
+
 export interface PaqueteDetalleResponse {
+  tieneReservas?: boolean;
   id: number;
   destinoId: number;
   destino: string;

@@ -21,6 +21,8 @@ import org.springframework.data.repository.query.Param;
  */
 public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
+    boolean existsBySalidaPaqueteId(Long paqueteId);
+
     // Fuente única de cupos ocupados (no espera a que el scheduler persista VENCIDA).
     @Query("""
             select coalesce(sum(r.cantidadPersonas), 0)

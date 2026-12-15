@@ -1,0 +1,55 @@
+<section class="dashboard" aria-labelledby="dashboard-titulo">
+  <div class="management-heading dashboard-heading">
+    <div><span class="management-eyebrow">RESUMEN GERENCIAL</span><div class="dashboard-title"><h1 id="dashboard-titulo">Dashboard</h1></div></div>
+    <div class="filter-controls" aria-label="Filtro mensual del dashboard">
+      <label for="dashboard-mes">Mes<select id="dashboard-mes" [ngModel]="periodo().mes" (ngModelChange)="cambiarFiltro('mes', $event)">@for (mes of meses; track mes; let indice = $index) { <option [ngValue]="indice + 1">{{ mes }}</option> }</select></label>
+      <label for="dashboard-anio">Año<select id="dashboard-anio" [ngModel]="periodo().anio" (ngModelChange)="cambiarFiltro('anio', $event)">@for (anio of anios; track anio) { <option [ngValue]="anio">{{ anio }}</option> }</select></label>
+    </div>
+  </div>
+
+  <!-- Bloques pendientes de backend en próximos incrementos -->
+  <div class="overview-grid">
+    <article class="metric-card income-card" aria-labelledby="ingresos-titulo">
+      <div class="metric-heading"><h2 id="ingresos-titulo">Ingresos confirmados</h2><span class="metric-icon"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
+      <vp-dashboard-estado [inverso]="true" icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este indicador se habilitará próximamente."/>
+    </article>
+    <article class="metric-card" aria-labelledby="egresos-titulo">
+      <div class="metric-heading"><h2 id="egresos-titulo">Egresos por devoluciones</h2><span class="metric-icon expense"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este indicador se habilitará próximamente."/>
+    </article>
+  </div>
+
+  <div class="annual-grid">
+    <article class="dashboard-panel" aria-labelledby="ingresos-mes-titulo">
+      <header class="panel-heading"><h2 id="ingresos-mes-titulo">Ingresos por mes</h2></header>
+      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este gráfico se habilitará próximamente."/>
+    </article>
+    <article class="dashboard-panel" aria-labelledby="reservas-mes-titulo">
+      <header class="panel-heading"><h2 id="reservas-mes-titulo">Reservas por mes</h2></header>
+      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este gráfico se habilitará próximamente."/>
+    </article>
+  </div>
+
+  <!-- Indicadores activos conectados al backend real -->
+  <div class="rankings-grid">
+    <article class="dashboard-panel ranking-panel" aria-labelledby="paquetes-ranking-titulo" [attr.aria-busy]="paquetes().cargando">
+      <header class="panel-heading"><div class="ranking-title"><span class="panel-icon"><i class="bi bi-suitcase-lg" aria-hidden="true"></i></span><div><h2 id="paquetes-ranking-titulo">Paquetes más reservados</h2><p>{{ etiquetaPeriodo() }}</p></div></div><a class="section-link" routerLink="/admin/paquetes">Ver paquetes <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></header>
+      @if (paquetes().datos; as datos) {
+        @if (datos.resultados.length) { <vp-dashboard-ranking [items]="datos.resultados"/> }
+        @else { <vp-dashboard-estado vacio="No hay paquetes reservados en este periodo."/> }
+      } @else { <vp-dashboard-estado [cargando]="paquetes().cargando" [error]="paquetes().error" (reintentar)="reintentar('paquetes')"/> }
+    </article>
+    <article class="dashboard-panel ranking-panel" aria-labelledby="destinos-ranking-titulo" [attr.aria-busy]="destinos().cargando">
+      <header class="panel-heading"><div class="ranking-title"><span class="panel-icon terracotta"><i class="bi bi-geo-alt" aria-hidden="true"></i></span><div><h2 id="destinos-ranking-titulo">Destinos más reservados</h2><p>{{ etiquetaPeriodo() }}</p></div></div><a class="section-link" routerLink="/admin/destinos">Ver destinos <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></header>
+      @if (destinos().datos; as datos) {
+        @if (datos.resultados.length) { <vp-dashboard-ranking [items]="datos.resultados" [destinos]="true"/> }
+        @else { <vp-dashboard-estado vacio="No hay destinos reservados en este periodo."/> }
+      } @else { <vp-dashboard-estado [cargando]="destinos().cargando" [error]="destinos().error" (reintentar)="reintentar('destinos')"/> }
+    </article>
+  </div>
+
+  <section class="records-card pending-panel" aria-labelledby="pendientes-titulo">
+    <header class="records-heading"><h2 id="pendientes-titulo">Reservas pendientes de revisión</h2><a class="section-link" routerLink="/admin/reservas">Ver reservas <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></header>
+    <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este listado se habilitará próximamente."/>
+  </section>
+</section>

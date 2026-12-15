@@ -1,0 +1,81 @@
+import { Component, Signal, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { DashboardRepository } from '../../data-access/dashboard.repository';
+import { DASHBOARD_AHORA, EstadoDashboard, MESES_DASHBOARD, periodoEnPeru } from '../../models/dashboard';
+import { DashboardEstado } from '../../components/dashboard-estado';
+import { DashboardRanking } from '../../components/dashboard-ranking';
+
+@Component({
+  selector: 'vp-dashboard-admin',
+  imports: [FormsModule, RouterLink, DashboardEstado, DashboardRanking],
+  templateUrl: './dashboard.html',
+  styleUrls: ['../gestion.css', './dashboard.css']
+})
+export class DashboardAdmin {
+  private readonly repo = inject(DashboardRepository);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  readonly hoy = periodoEnPeru(inject(DASHBOARD_AHORA));
+  readonly meses = MESES_DASHBOARD;
+  // Rango de años seleccionables alineado con el contrato del backend (desde 2020 hasta el año actual).
+  readonly anios = Array.from({ length: Math.max(1, this.hoy.anio - 2019) }, (_, index) => this.hoy.anio - index);
+  private readonly parametros = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+
+  // Recargas independientes para reintentar un ranking sin afectar al otro.
+  private readonly recargas = {
+    paquetes: new BehaviorSubject(0),
+    destinos: new BehaviorSubject(0)
+  };
+
+  readonly periodo = computed(
+    () => ({ anio: this.leerAnio(), mes: this.leerMes() }),
+    { equal: (a, b) => a.anio === b.anio && a.mes === b.mes }
+  );
+  readonly etiquetaPeriodo = computed(() => `${this.meses[this.periodo().mes - 1]} ${this.periodo().anio}`);
+
+  // Cada ranking consulta su endpoint por separado con switchMap para descartar respuestas obsoletas.
+  readonly paquetes = this.consultar(this.periodo, periodo => this.repo.paquetes(periodo), 'paquetes');
+  readonly destinos = this.consultar(this.periodo, periodo => this.repo.destinos(periodo), 'destinos');
+
+  cambiarFiltro(clave: 'mes' | 'anio', valor: string | number) {
+    const numero = Number(valor);
+    if (!Number.isInteger(numero) || (clave === 'mes' ? numero < 1 || numero > 12 : !this.anios.includes(numero))) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { [clave]: numero }, queryParamsHandling: 'merge' });
+  }
+
+  reintentar(indicador: keyof typeof this.recargas) {
+    const recarga = this.recargas[indicador];
+    recarga.next(recarga.value + 1);
+  }
+
+  private leerAnio() {
+    const valor = Number(this.parametros().get('anio'));
+    return this.anios.includes(valor) ? valor : this.hoy.anio;
+  }
+
+  private leerMes() {
+    const valor = Number(this.parametros().get('mes'));
+    return Number.isInteger(valor) && valor >= 1 && valor <= 12 ? valor : this.hoy.mes;
+  }
+
+  private consultar<P, T>(
+    parametros: Signal<P>,
+    buscar: (parametros: P) => Observable<T>,
+    indicador: keyof typeof this.recargas
+  ): Signal<EstadoDashboard<T>> {
+    const inicial: EstadoDashboard<T> = { cargando: true, error: '', datos: null };
+    return toSignal(
+      combineLatest([toObservable(parametros), this.recargas[indicador]]).pipe(
+        switchMap(([valor]) => buscar(valor).pipe(
+          map(datos => ({ cargando: false, error: '', datos } satisfies EstadoDashboard<T>)),
+          catchError(() => of({ cargando: false, error: 'No pudimos cargar este indicador. Vuelve a intentarlo.', datos: null } satisfies EstadoDashboard<T>)),
+          startWith(inicial)
+        ))
+      ),
+      { initialValue: inicial }
+    );
+  }
+}

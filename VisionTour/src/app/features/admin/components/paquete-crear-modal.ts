@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, firstValueFrom, forkJoin } from 'rxjs';
+import { Subscription, firstValueFrom, forkJoin, of } from 'rxjs';
 import { AlertasService } from '../../../core/services/alertas.service';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { extraerErroresCampos, mensajeErrorApi } from '../../../core/http/api-error';
@@ -11,8 +11,10 @@ import { Destino } from '../../destinos/models/destino';
 import { PaquetesRepository } from '../../paquetes/data-access/paquetes.repository';
 import {
   CrearPaqueteRequest,
+  EstadoPaquete,
   PaqueteDetalleResponse,
-  ProveedorServicioDisponibleResponse
+  ProveedorServicioDisponibleResponse,
+  SalidaProgramadaResponse
 } from '../../paquetes/models/paquete-api';
 
 /** Devuelve la fecha mínima (hoy + 2 días) en formato YYYY-MM-DD para zona horaria America/Lima. */
@@ -42,6 +44,15 @@ export class PaqueteCrearModal {
   private cerrando = false;
 
   readonly creado = output<PaqueteDetalleResponse>();
+  readonly actualizado = output<PaqueteDetalleResponse>();
+  readonly paqueteId = signal<number | null>(null);
+  readonly editando = computed(() => this.paqueteId() !== null);
+  readonly destinoActual = signal('');
+  readonly estadoActual = signal<EstadoPaquete | null>(null);
+  // Salidas ya registradas en el paquete (solo lectura en edición; nunca se editan ni eliminan).
+  readonly salidasExistentes = signal<SalidaProgramadaResponse[]>([]);
+  readonly puedeAgregarSalidas = computed(() => !this.editando() || this.estadoActual() === 'PUBLICADO');
+  readonly serviciosInactivos = signal<number[]>([]);
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
 
   readonly paso = signal<1 | 2 | 3>(1);
@@ -68,7 +79,7 @@ export class PaqueteCrearModal {
     subtitulo: ['', [Validators.maxLength(150)]],
     descripcion: ['', [Validators.required, Validators.pattern(/\S/)]],
     destinoId: ['', Validators.required],
-    precio: [100, [Validators.required, Validators.min(0.01)]],
+    precio: [100, [Validators.required, Validators.min(0.01), Validators.max(99999999.99), Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
     duracionDias: [1, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
     itinerario: this.fb.array<FormGroup>([]),
     salidas: this.fb.array<FormGroup>([])
@@ -95,9 +106,10 @@ export class PaqueteCrearModal {
   get itinerarioArray() { return this.form.controls.itinerario; }
   get salidasArray() { return this.form.controls.salidas; }
 
-  abrir() {
+  abrir(id: number | null = null) {
     if (this.guardando() || this.cerrando || this.dialog().nativeElement.open || !this.auth.esAdministrador()) return;
     this.reiniciarFormulario();
+    this.paqueteId.set(id);
     this.fechaMinima.set(fechaMinimaSalidaLima());
     this.dialog().nativeElement.showModal();
     this.cargarCatalogos();
@@ -108,13 +120,16 @@ export class PaqueteCrearModal {
     this.cargandoCatalogos.set(true);
     this.errorCatalogos.set('');
     this.catalogosListos.set(false);
+    const id = this.paqueteId();
     this.consulta = forkJoin({
-      destinos: this.destinosRepo.listar({ estado: true }),
+      detalle: id ? this.repo.detalleAdmin(id) : of(null),
+      destinos: id ? of([] as Destino[]) : this.destinosRepo.listar({ estado: true }),
       proveedoresServicios: this.repo.listarProveedoresServicios()
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ destinos, proveedoresServicios }) => {
+      next: ({ destinos, proveedoresServicios, detalle }) => {
         this.destinos.set(destinos);
         this.proveedoresServicios.set(proveedoresServicios);
+        if (detalle) this.cargarPaquete(detalle, proveedoresServicios);
         this.catalogosListos.set(true);
         this.cargandoCatalogos.set(false);
       },
@@ -125,12 +140,33 @@ export class PaqueteCrearModal {
     });
   }
 
+  private cargarPaquete(detalle: PaqueteDetalleResponse, activos: ProveedorServicioDisponibleResponse[]) {
+    const { nombre, subtitulo, descripcion, destinoId, precio, duracionDias } = detalle;
+    this.destinoActual.set(detalle.destino);
+    this.estadoActual.set(detalle.estado);
+    this.salidasExistentes.set(detalle.salidas ?? []);
+    // En edición las salidas nuevas son opcionales, por eso iniciamos el arreglo vacío.
+    this.salidasArray.clear({ emitEvent: false });
+    this.form.patchValue({ nombre, subtitulo: subtitulo ?? '', descripcion, destinoId: String(destinoId), precio, duracionDias });
+    if (detalle.tieneReservas !== false) this.form.controls.duracionDias.disable({ emitEvent: false });
+    if (this.itinerarioArray.length !== duracionDias) this.sincronizarItinerario(duracionDias);
+    for (const dia of detalle.itinerario) {
+      this.itinerarioArray.at(dia.numeroDia - 1)?.patchValue({ descripcion: dia.descripcion });
+    }
+    const ids = new Set(activos.map(ps => ps.proveedorServicioId));
+    const anteriores = detalle.servicios.filter(ps => !ids.has(ps.proveedorServicioId));
+    this.serviciosInactivos.set(anteriores.map(ps => ps.proveedorServicioId));
+    this.proveedoresServicios.set([...activos, ...anteriores]);
+    this.serviciosSeleccionados.set(detalle.servicios.map(ps => ps.proveedorServicioId));
+    this.form.markAsPristine();
+  }
+
   seleccionarImagen(event: Event) {
     const input = event.target as HTMLInputElement;
     const archivo = input.files?.[0] ?? null;
     this.limpiarPreview();
     this.imagenArchivo.set(archivo);
-    const err = validarArchivoImagen(archivo, 'la imagen principal');
+    const err = this.editando() && !archivo ? null : validarArchivoImagen(archivo, 'la imagen principal');
     this.errorImagen.set(err ?? '');
     if (!err && archivo) {
       this.imagenPreview.set(URL.createObjectURL(archivo));
@@ -148,6 +184,7 @@ export class PaqueteCrearModal {
   }
 
   agregarSalida() {
+    if (this.guardando() || (this.editando() && !this.puedeAgregarSalidas())) return;
     const min = this.fechaMinima();
     this.salidasArray.push(this.fb.group({
       fechaSalida: [min, Validators.required],
@@ -158,7 +195,8 @@ export class PaqueteCrearModal {
   }
 
   quitarSalida(indice: number) {
-    if (this.salidasArray.length <= 1) return;
+    // Al crear es obligatoria al menos 1 salida; al editar las nuevas salidas son opcionales.
+    if (!this.editando() && this.salidasArray.length <= 1) return;
     this.salidasArray.removeAt(indice);
     this.errorSalidas.set('');
     this.form.markAsDirty();
@@ -203,13 +241,44 @@ export class PaqueteCrearModal {
     };
 
     this.guardando.set(true);
+    let paqueteActualizado: PaqueteDetalleResponse | null = null;
     try {
-      const creado = await firstValueFrom(this.repo.crear(solicitud, this.imagenArchivo()!));
-      this.cerrarSinConfirmar();
-      this.creado.emit(creado);
+      const id = this.paqueteId();
+      if (id) {
+        const { destinoId, salidas, ...datos } = solicitud;
+        paqueteActualizado = await firstValueFrom(this.repo.actualizar(id, datos, this.imagenArchivo()));
+        this.estadoActual.set(paqueteActualizado.estado);
+        this.salidasExistentes.set(paqueteActualizado.salidas ?? []);
+
+        // Si el paquete está PUBLICADO y se agregaron salidas nuevas, se registran una por una en su endpoint dedicado.
+        while (this.puedeAgregarSalidas() && this.salidasArray.length > 0) {
+          const item = this.salidasArray.at(0).getRawValue();
+          const nuevaSalida = await firstValueFrom(this.repo.agregarSalida(id, {
+            fechaSalida: String(item['fechaSalida']),
+            cuposTotales: Number(item['cuposTotales'])
+          }));
+          // Movemos la salida creada a la lista de solo lectura para evitar duplicados si falla una posterior.
+          const actualizadas = [...this.salidasExistentes(), nuevaSalida]
+            .sort((a, b) => a.fechaSalida.localeCompare(b.fechaSalida));
+          this.salidasExistentes.set(actualizadas);
+          this.salidasArray.removeAt(0);
+          paqueteActualizado = { ...paqueteActualizado, salidas: actualizadas };
+        }
+
+        this.cerrarSinConfirmar();
+        this.actualizado.emit(paqueteActualizado);
+      } else {
+        const creado = await firstValueFrom(this.repo.crear(solicitud, this.imagenArchivo()!));
+        this.cerrarSinConfirmar();
+        this.creado.emit(creado);
+      }
     } catch (error) {
-      this.error.set(mensajeErrorApi(error, 'No pudimos crear el paquete. Revisa los datos ingresados.'));
+      const fallback = paqueteActualizado
+        ? 'Los datos del paquete se guardaron, pero no pudimos registrar la nueva disponibilidad.'
+        : 'No pudimos guardar el paquete. Revisa los datos ingresados.';
+      this.error.set(mensajeErrorApi(error, fallback));
       this.erroresCampos.set(extraerErroresCampos(error));
+      if (paqueteActualizado) this.paso.set(3);
     } finally {
       this.guardando.set(false);
     }
@@ -223,7 +292,11 @@ export class PaqueteCrearModal {
       this.cerrando = true;
       modal.close();
       try {
-        const confirmar = await this.alertas.confirmar('¿Descartar el nuevo paquete?', 'Los datos cargados en el asistente se perderán.', 'Descartar');
+        const confirmar = await this.alertas.confirmar(
+          this.editando() ? '¿Descartar esta edición?' : '¿Descartar el nuevo paquete?',
+          this.editando() ? 'Los cambios no guardados del paquete se perderán.' : 'Los datos cargados en el asistente se perderán.',
+          'Descartar'
+        );
         if (!confirmar) { modal.showModal(); return false; }
       } finally {
         this.cerrando = false;
@@ -241,10 +314,13 @@ export class PaqueteCrearModal {
   private validarPaso1(): boolean {
     const controles = ['nombre', 'subtitulo', 'descripcion', 'destinoId', 'precio', 'duracionDias'] as const;
     for (const c of controles) this.form.controls[c].markAsTouched();
-    const errImg = validarArchivoImagen(this.imagenArchivo(), 'la imagen principal');
+    const errImg = this.editando() && !this.imagenArchivo() ? null : validarArchivoImagen(this.imagenArchivo(), 'la imagen principal');
     this.errorImagen.set(errImg ?? '');
     const dias = Number(this.form.controls.duracionDias.value);
-    if (!Number.isInteger(dias) || dias < 1) return false;
+    if (!Number.isInteger(dias) || dias < 1 || dias !== this.itinerarioArray.length) {
+      this.form.controls.duracionDias.setErrors({ duracion: true });
+      return false;
+    }
     return !controles.some(c => this.form.controls[c].invalid) && !errImg;
   }
 
@@ -256,14 +332,28 @@ export class PaqueteCrearModal {
   }
 
   private validarPaso3(): boolean {
+    if (this.editando() && this.salidasArray.length === 0) {
+      this.errorSalidas.set('');
+      return true;
+    }
+    if (this.editando() && !this.puedeAgregarSalidas()) {
+      this.errorSalidas.set('Solo se pueden agregar nuevas disponibilidades a paquetes publicados.');
+      return false;
+    }
     this.salidasArray.markAllAsTouched();
     const min = this.fechaMinima();
+    // En edición impedimos duplicar fechas también contra las salidas ya registradas en el paquete.
+    const fechasExistentes = new Set(this.editando() ? this.salidasExistentes().map(s => s.fechaSalida) : []);
     const fechas = new Set<string>();
     for (const grupo of this.salidasArray.controls) {
       const fecha = String(grupo.get('fechaSalida')?.value ?? '');
       const cupos = Number(grupo.get('cuposTotales')?.value ?? 0);
       if (!fecha || fecha < min) {
         this.errorSalidas.set(`Todas las fechas de salida deben ser desde ${min} en adelante.`);
+        return false;
+      }
+      if (fechasExistentes.has(fecha)) {
+        this.errorSalidas.set('Esa fecha ya está registrada en la disponibilidad actual del paquete.');
         return false;
       }
       if (fechas.has(fecha)) {
@@ -301,6 +391,11 @@ export class PaqueteCrearModal {
     this.serviciosSeleccionados.set([]);
     this.limpiarPreview();
     this.imagenArchivo.set(null);
+    this.paqueteId.set(null);
+    this.estadoActual.set(null);
+    this.salidasExistentes.set([]);
+    this.serviciosInactivos.set([]);
+    this.form.controls.duracionDias.enable({ emitEvent: false });
     this.diasActuales.set(1);
     this.form.reset({ nombre: '', subtitulo: '', descripcion: '', destinoId: '', precio: 100, duracionDias: 1 }, { emitEvent: false });
     this.sincronizarItinerario(1);

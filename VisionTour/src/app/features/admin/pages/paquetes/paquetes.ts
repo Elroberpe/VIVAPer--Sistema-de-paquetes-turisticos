@@ -41,7 +41,7 @@ export class PaquetesAdmin {
   readonly estadoFiltro = computed(() => this.filtros(this.parametros()).estado);
   readonly destinoFiltro = computed(() => this.filtros(this.parametros()).destinoId);
 
-  readonly desactivando = signal<number | null>(null);
+  readonly cambiando = signal<number | null>(null);
   readonly mensaje = signal('');
   readonly errorAccion = signal('');
 
@@ -105,36 +105,40 @@ export class PaquetesAdmin {
   limpiar() { void this.router.navigate([], { relativeTo: this.route, queryParams: {} }); }
   recargar() { this.recarga.next(); }
 
-  paqueteCreado(paquete: PaqueteResumenResponse) {
-    this.mensaje.set(`Paquete "${paquete.nombre}" publicado correctamente.`);
+  paqueteGuardado(paquete: PaqueteResumenResponse, edicion = false) {
+    this.mensaje.set(`Paquete "${paquete.nombre}" ${edicion ? 'actualizado' : 'publicado'} correctamente.`);
     this.errorAccion.set('');
     this.recargar();
   }
 
-  async desactivar(paquete: PaqueteResumenResponse) {
-    if (paquete.estado !== 'PUBLICADO' || this.desactivando() !== null || !this.auth.esAdministrador()) return;
-    this.desactivando.set(paquete.id);
+  // Alterna el estado comercial del paquete entre PUBLICADO e INACTIVO con confirmación previa.
+  async cambiarEstado(paquete: PaqueteResumenResponse) {
+    if ((paquete.estado !== 'PUBLICADO' && paquete.estado !== 'INACTIVO') || this.cambiando() !== null || !this.auth.esAdministrador()) return;
+    const activar = paquete.estado === 'INACTIVO';
+    const estadoObjetivo: EstadoPaquete = activar ? 'PUBLICADO' : 'INACTIVO';
+    const accion = activar ? 'Activar' : 'Desactivar';
+    const detalleConfirmacion = activar
+      ? 'Volverá a mostrarse en el catálogo público y admitirá nuevas reservas según sus salidas vigentes.'
+      : 'Se ocultará del catálogo público y no admitirá nuevas reservas, sin afectar las reservas previas.';
+
+    this.cambiando.set(paquete.id);
     this.mensaje.set('');
     this.errorAccion.set('');
     try {
-      const confirmar = await this.alertas.confirmar(
-        `¿Desactivar el paquete "${paquete.nombre}"?`,
-        'Se ocultará del catálogo público y no admitirá nuevas reservas, sin afectar las reservas previas.',
-        'Desactivar'
-      );
+      const confirmar = await this.alertas.confirmar(`¿${accion} el paquete "${paquete.nombre}"?`, detalleConfirmacion, accion);
       if (!confirmar) return;
-      await firstValueFrom(this.repo.cambiarEstado(paquete.id, 'INACTIVO'));
-      this.mensaje.set(`Paquete "${paquete.nombre}" desactivado correctamente.`);
+      await firstValueFrom(this.repo.cambiarEstado(paquete.id, estadoObjetivo));
+      this.mensaje.set(`Paquete "${paquete.nombre}" ${activar ? 'activado' : 'desactivado'} correctamente.`);
       this.recargar();
     } catch (error) {
-      this.errorAccion.set(mensajeErrorApi(error, 'No pudimos desactivar el paquete.'));
+      this.errorAccion.set(mensajeErrorApi(error, `No pudimos ${accion.toLowerCase()} el paquete.`));
     } finally {
-      this.desactivando.set(null);
+      this.cambiando.set(null);
     }
   }
 
   async confirmarSalida(): Promise<boolean> {
-    if (this.desactivando() !== null) return false;
+    if (this.cambiando() !== null) return false;
     return (await this.crearModal().confirmarSalida()) && (await this.detalleModal().confirmarSalida());
   }
 }

@@ -5,6 +5,7 @@ import com.visiontour.common.exception.RecursoNoEncontradoException;
 import com.visiontour.common.exception.SolicitudInvalidaException;
 import com.visiontour.destino.entity.Destino;
 import com.visiontour.destino.repository.DestinoRepository;
+import com.visiontour.paquete.dto.ActualizarPaqueteRequest;
 import com.visiontour.paquete.dto.CambiarEstadoPaqueteRequest;
 import com.visiontour.paquete.dto.CrearPaqueteRequest;
 import com.visiontour.paquete.dto.ItinerarioDiaRequest;
@@ -24,11 +25,12 @@ import com.visiontour.paquete.entity.PaqueteTuristico;
 import com.visiontour.paquete.entity.SalidaProgramada;
 import com.visiontour.paquete.enums.EstadoPaquete;
 import com.visiontour.paquete.enums.EstadoSalida;
+import com.visiontour.paquete.port.PaqueteImagenStorage;
+import com.visiontour.paquete.port.PaqueteReservasPort;
 import com.visiontour.paquete.repository.ItinerarioRepository;
 import com.visiontour.paquete.repository.PaqueteRepository;
 import com.visiontour.paquete.repository.PaqueteServicioRepository;
 import com.visiontour.paquete.repository.SalidaProgramadaRepository;
-import com.visiontour.paquete.service.PaqueteImagenStorageService;
 import com.visiontour.proveedor.entity.Proveedor;
 import com.visiontour.proveedor.entity.ProveedorServicio;
 import com.visiontour.proveedor.repository.ProveedorServicioRepository;
@@ -82,9 +84,10 @@ class PaqueteServiceImplTests {
     @Mock SalidaProgramadaRepository salidaProgramadaRepository;
     @Mock DestinoRepository destinoRepository;
     @Mock ProveedorServicioRepository proveedorServicioRepository;
-    @Mock PaqueteImagenStorageService imagenStorageService;
+    @Mock PaqueteImagenStorage imagenStorageService;
     @Mock DisponibilidadSalidaService disponibilidadSalidaService;
     @Mock ReservaRepository reservaRepository;
+    @Mock PaqueteReservasPort reservasPort;
 
     PaqueteServiceImpl service;
 
@@ -100,7 +103,8 @@ class PaqueteServiceImplTests {
                 imagenStorageService,
                 disponibilidadSalidaService,
                 reservaRepository,
-                RELOJ_FIJO
+                RELOJ_FIJO,
+                reservasPort
         );
     }
 
@@ -352,20 +356,37 @@ class PaqueteServiceImplTests {
     }
 
     @Test
-    void cambiarEstadoUsaLockYSoloPermitePublicadoAInactivo() {
-        PaqueteTuristico publicado = paquete(10L, "Cusco", EstadoPaquete.PUBLICADO, 2);
-        when(paqueteRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(publicado));
-        when(paqueteRepository.saveAndFlush(publicado)).thenReturn(publicado);
+    void cambiarEstadoUsaLockYPermiteTransicionesPublicadoInactivoValidandoDestino() {
+        PaqueteTuristico paquete = paquete(10L, "Cusco", EstadoPaquete.PUBLICADO, 2);
+        when(paqueteRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(paquete));
+        when(paqueteRepository.saveAndFlush(paquete)).thenReturn(paquete);
         when(paqueteServicioRepository.findByPaqueteIdConDetalle(10L)).thenReturn(List.of());
         when(itinerarioRepository.findByPaqueteIdOrderByNumeroDiaAsc(10L)).thenReturn(List.of());
         when(salidaProgramadaRepository.findByPaqueteIdOrderByFechaSalidaAsc(10L)).thenReturn(List.of());
 
-        PaqueteDetalleResponse res = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO));
-        assertThat(res.estado()).isEqualTo(EstadoPaquete.INACTIVO);
+        // PUBLICADO -> INACTIVO permitido
+        PaqueteDetalleResponse desactivado = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO));
+        assertThat(desactivado.estado()).isEqualTo(EstadoPaquete.INACTIVO);
 
-        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
-                .isInstanceOf(ConflictoNegocioException.class);
+        // Repetir INACTIVO o pasar a BORRADOR -> 409
         assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.INACTIVO)))
+                .isInstanceOf(ConflictoNegocioException.class);
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.BORRADOR)))
+                .isInstanceOf(ConflictoNegocioException.class);
+
+        // INACTIVO -> PUBLICADO rechazado si el destino está inactivo
+        paquete.getDestino().setEstado(false);
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasMessageContaining("destino");
+
+        // INACTIVO -> PUBLICADO permitido cuando el destino está activo
+        paquete.getDestino().setEstado(true);
+        PaqueteDetalleResponse reactivado = service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO));
+        assertThat(reactivado.estado()).isEqualTo(EstadoPaquete.PUBLICADO);
+
+        // Repetir PUBLICADO -> 409
+        assertThatThrownBy(() -> service.cambiarEstado(10L, new CambiarEstadoPaqueteRequest(EstadoPaquete.PUBLICADO)))
                 .isInstanceOf(ConflictoNegocioException.class);
     }
 
@@ -438,6 +459,51 @@ class PaqueteServiceImplTests {
         List<ProveedorServicioDisponibleResponse> lista = service.listarProveedoresServiciosActivos();
         assertThat(lista).containsExactly(new ProveedorServicioDisponibleResponse(
                 3L, 7L, "Turismo Express", 1L, "Transporte"));
+    }
+
+    @Test
+    void editarInactivoConDestinoInactivoReemplazaImagenSinReactivar() {
+        var paquete = paquete(9L, "Cusco", EstadoPaquete.INACTIVO, 1);
+        paquete.setDestino(destino(1L, "Cusco", false));
+        var nuevo = asociacion(3L, 4L, "Viajes", true, 5L, "Bus", true);
+        var imagen = new MockMultipartFile("imagen", "foto.png", "image/png", new byte[]{1});
+        when(paqueteRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(paquete));
+        when(proveedorServicioRepository.findAllById(List.of(3L))).thenReturn(List.of(nuevo));
+        when(imagenStorageService.guardar(imagen)).thenReturn("nueva.png");
+        var detalle = service.actualizar(9L, edicionValida(), imagen);
+        assertThat(detalle.estado()).isEqualTo(EstadoPaquete.INACTIVO);
+        assertThat(detalle.destinoId()).isEqualTo(1L);
+        assertThat(paquete.getImagenPrincipal()).isEqualTo("nueva.png");
+        verify(imagenStorageService).programarEliminacionTrasCommit("img-9.png");
+        verify(paqueteServicioRepository).save(any(PaqueteServicio.class));
+    }
+
+    @Test
+    void rechazaNuevaAsociacionInactivaAntesDeGuardarImagen() {
+        var paquete = paquete(9L, "Cusco", EstadoPaquete.PUBLICADO, 1);
+        when(paqueteRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(paquete));
+        when(proveedorServicioRepository.findAllById(List.of(3L)))
+                .thenReturn(List.of(asociacion(3L, 4L, "Viajes", true, 5L, "Bus", false)));
+        assertThatThrownBy(() -> service.actualizar(9L, edicionValida(), null))
+                .isInstanceOf(ConflictoNegocioException.class);
+        verifyNoInteractions(imagenStorageService);
+    }
+
+    @Test
+    void bloqueaCambioDeDuracionAntesDeGuardarImagen() {
+        var paquete = paquete(9L, "Cusco", EstadoPaquete.PUBLICADO, 2);
+        var imagen = new MockMultipartFile("imagen", "foto.png", "image/png", new byte[]{1});
+        when(paqueteRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(paquete));
+        when(reservasPort.tieneReservas(9L)).thenReturn(true);
+        assertThatThrownBy(() -> service.actualizar(9L, edicionValida(), imagen))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "DURACION_NO_MODIFICABLE_CON_RESERVAS");
+        verifyNoInteractions(imagenStorageService);
+    }
+
+    private ActualizarPaqueteRequest edicionValida() {
+        return new ActualizarPaqueteRequest("Tour", null, "Visita", new BigDecimal("420.00"), 1,
+                List.of(new PaqueteServicioRequest(3L)), List.of(new ItinerarioDiaRequest(1, "Recorrido")));
     }
 
     private CrearPaqueteRequest requestValido(LocalDate fechaSalida) {

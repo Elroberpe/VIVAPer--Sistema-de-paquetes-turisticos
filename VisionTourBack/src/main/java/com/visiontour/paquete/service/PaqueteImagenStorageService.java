@@ -5,6 +5,7 @@ import com.visiontour.common.exception.FormatoArchivoNoSoportadoException;
 import com.visiontour.common.exception.RecursoNoEncontradoException;
 import com.visiontour.common.exception.SolicitudInvalidaException;
 import com.visiontour.paquete.dto.PaqueteImagenResponse;
+import com.visiontour.paquete.port.PaqueteImagenStorage;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -33,7 +34,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Servicio para validar, almacenar, recuperar y compensar imágenes principales de paquetes turísticos.
  */
 @Service
-public class PaqueteImagenStorageService {
+public class PaqueteImagenStorageService implements PaqueteImagenStorage {
 
     private static final Logger log = LoggerFactory.getLogger(PaqueteImagenStorageService.class);
 
@@ -65,6 +66,7 @@ public class PaqueteImagenStorageService {
     /**
      * Valida la imagen recibida, la guarda con un UUID único y registra su limpieza si la transacción hace rollback.
      */
+    @Override
     public String guardar(MultipartFile archivo) {
         if (archivo == null || archivo.isEmpty()) {
             throw new SolicitudInvalidaException("La imagen principal del paquete es obligatoria.");
@@ -108,6 +110,7 @@ public class PaqueteImagenStorageService {
     /**
      * Recupera el recurso binario de una imagen almacenada y su MIME fijo según la extensión canónica.
      */
+    @Override
     public PaqueteImagenResponse cargar(String referencia) {
         if (referencia == null || referencia.isBlank()) {
             throw new RecursoNoEncontradoException("La imagen del paquete no está disponible.");
@@ -122,6 +125,20 @@ public class PaqueteImagenStorageService {
         }
 
         return new PaqueteImagenResponse(new FileSystemResource(ruta), tipoMime);
+    }
+
+    @Override
+    public void programarEliminacionTrasCommit(String referencia) {
+        if (referencia == null || referencia.isBlank()) {
+            return;
+        }
+        Path anterior = resolverRutaSegura(referencia);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                eliminarSilencioso(anterior);
+            }
+        });
     }
 
     private String extraerExtensionPermitida(String nombreArchivo) {
