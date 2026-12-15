@@ -1,10 +1,22 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
-import { MontoDashboard, PeriodoDashboard, RankingDashboard } from '../models/dashboard';
+import {
+  IngresosAnualesDashboard,
+  MontoDashboard,
+  PeriodoDashboard,
+  RankingDashboard
+} from '../models/dashboard';
 import { DashboardRepository } from './dashboard.repository';
 
 // DTOs exactos que retorna el backend en /api/admin/dashboard/*.
+interface IngresosPorMesApiResponse {
+  anio: number;
+  moneda: 'PEN';
+  meses: { mes: number; total: number | string | null | undefined }[] | null;
+  consultadoEn: string;
+}
+
 interface PaquetesMasSolicitadosApiResponse {
   anio: number;
   mes: number;
@@ -32,6 +44,25 @@ export class DashboardApiRepository extends DashboardRepository {
   // Consulta el total mensual de egresos por devoluciones completadas.
   override egresos(periodo: PeriodoDashboard) {
     return this.consultarMonto('egresos-devoluciones', periodo);
+  }
+
+  // Consulta la serie anual de ingresos confirmados por mes (enero a diciembre).
+  override ingresosPorMes(anio: number) {
+    const params = new HttpParams().set('anio', anio);
+    return this.http
+      .get<IngresosPorMesApiResponse>(`${this.baseUrl}/ingresos-por-mes`, { params })
+      .pipe(
+        // Conserva null para meses futuros y normaliza a número los meses con monto.
+        map((respuesta): IngresosAnualesDashboard => ({
+          anio: respuesta.anio,
+          moneda: respuesta.moneda,
+          consultadoEn: respuesta.consultadoEn,
+          meses: (respuesta.meses ?? []).map(item => ({
+            mes: item.mes,
+            total: item.total === null || item.total === undefined ? null : Number(item.total)
+          }))
+        }))
+      );
   }
 
   override paquetes(periodo: PeriodoDashboard) {

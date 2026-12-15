@@ -57,6 +57,37 @@ describe('DashboardApiRepository', () => {
     expect(respuesta.total).toBe(560);
   });
 
+  it('consulta ingresos por mes conservando null en meses futuros y normalizando montos', async () => {
+    const promesa = firstValueFrom(repo.ingresosPorMes(2026));
+
+    const req = http.expectOne('/api/admin/dashboard/ingresos-por-mes?anio=2026');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      anio: 2026,
+      moneda: 'PEN',
+      meses: [
+        { mes: 1, total: 1500.5 },
+        { mes: 2, total: '2400.00' },
+        { mes: 3, total: 0 },
+        { mes: 4, total: null }
+      ],
+      consultadoEn: '2026-03-15T10:00:00-05:00'
+    });
+
+    const respuesta = await promesa;
+    expect(respuesta).toEqual({
+      anio: 2026,
+      moneda: 'PEN',
+      consultadoEn: '2026-03-15T10:00:00-05:00',
+      meses: [
+        { mes: 1, total: 1500.5 },
+        { mes: 2, total: 2400 },
+        { mes: 3, total: 0 },
+        { mes: 4, total: null }
+      ]
+    });
+  });
+
   it('consulta paquetes más solicitados y mapea paqueteId al campo id', async () => {
     const promesa = firstValueFrom(repo.paquetes({ anio: 2026, mes: 12 }));
 
