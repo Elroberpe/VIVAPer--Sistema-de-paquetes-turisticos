@@ -3,7 +3,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, Ro
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { AuthSessionService } from '../../core/auth/auth-session.service';
-import { SECCIONES_ADMIN } from '../../features/admin/admin.config';
+import { NAVEGACION_ADMIN } from '../../features/admin/admin.config';
 import { SkipLink } from '../../shared/ui/skip-link';
 import { AlertasService } from '../../core/services/alertas.service';
 import { mensajeAutenticacion } from '../../core/auth/auth-errors';
@@ -21,9 +21,10 @@ export class AdminLayout {
   readonly botonMenu = viewChild.required<ElementRef<HTMLButtonElement>>('botonMenu');
   readonly menuAbierto = signal(false);
   readonly saliendo = signal(false);
-  readonly secciones = SECCIONES_ADMIN;
+  // Oculta el Dashboard si el usuario autenticado no tiene rol ADMIN.
+  readonly secciones = computed(() => NAVEGACION_ADMIN.filter(seccion => seccion.id !== 'dashboard' || this.auth.esAdministrador()));
   readonly seccion = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), startWith(null), map(() => this.route.firstChild?.snapshot?.data?.['seccion'] as string | undefined)));
-  readonly titulo = computed(() => this.secciones.find(s => s.id === this.seccion())?.titulo ?? 'Administración');
+  readonly titulo = computed(() => this.secciones().find(s => s.id === this.seccion())?.titulo ?? 'Administración');
   readonly iniciales = computed(() => (this.auth.sesion()?.nombre ?? 'VP').split(' ').slice(0, 2).map(n => n[0]).join(''));
   constructor() { this.router.events.pipe(takeUntilDestroyed()).subscribe(e => { if (e instanceof NavigationEnd) this.cerrarMenu(); }); }
   abrirMenu() { this.menuAbierto.set(true); afterNextRender(() => this.menu().nativeElement.querySelector<HTMLElement>('button')?.focus(), { injector: this.injector }); }
