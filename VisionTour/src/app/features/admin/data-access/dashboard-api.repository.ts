@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
-import { PeriodoDashboard, RankingDashboard } from '../models/dashboard';
+import { MontoDashboard, PeriodoDashboard, RankingDashboard } from '../models/dashboard';
 import { DashboardRepository } from './dashboard.repository';
 
 // DTOs exactos que retorna el backend en /api/admin/dashboard/*.
@@ -23,6 +23,16 @@ interface DestinosMasSolicitadosApiResponse {
 export class DashboardApiRepository extends DashboardRepository {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/admin/dashboard';
+
+  // Consulta el total mensual de ingresos con pago aprobado.
+  override ingresos(periodo: PeriodoDashboard) {
+    return this.consultarMonto('ingresos-confirmados', periodo);
+  }
+
+  // Consulta el total mensual de egresos por devoluciones completadas.
+  override egresos(periodo: PeriodoDashboard) {
+    return this.consultarMonto('egresos-devoluciones', periodo);
+  }
 
   override paquetes(periodo: PeriodoDashboard) {
     return this.http
@@ -60,6 +70,18 @@ export class DashboardApiRepository extends DashboardRepository {
             nombre: item.nombre,
             cantidadReservas: item.cantidadReservas
           }))
+        }))
+      );
+  }
+
+  private consultarMonto(ruta: string, periodo: PeriodoDashboard) {
+    return this.http
+      .get<MontoDashboard>(`${this.baseUrl}/${ruta}`, { params: this.parametrosPeriodo(periodo) })
+      .pipe(
+        // Garantiza un valor numérico válido aunque llegue nulo o formateado como texto.
+        map((respuesta): MontoDashboard => ({
+          ...respuesta,
+          total: Number(respuesta.total ?? 0)
         }))
       );
   }

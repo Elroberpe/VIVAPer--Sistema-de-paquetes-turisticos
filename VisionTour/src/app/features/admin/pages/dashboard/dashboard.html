@@ -7,17 +7,42 @@
     </div>
   </div>
 
-  <!-- Bloques pendientes de backend en próximos incrementos -->
+  <!-- Tarjetas financieras conectadas al backend real -->
   <div class="overview-grid">
-    <article class="metric-card income-card" aria-labelledby="ingresos-titulo">
-      <div class="metric-heading"><h2 id="ingresos-titulo">Ingresos confirmados</h2><span class="metric-icon"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
-      <vp-dashboard-estado [inverso]="true" icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este indicador se habilitará próximamente."/>
+    <article class="metric-card income-card" aria-labelledby="ingresos-titulo" [attr.aria-busy]="ingresos().cargando">
+      <div class="metric-heading">
+        <h2 id="ingresos-titulo">Ingresos confirmados</h2>
+        <span class="metric-icon"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span>
+      </div>
+      @if (ingresos().datos; as datos) {
+        <strong class="metric-value">{{ datos.total | currency:'PEN':'S/ ':'1.2-2' }}</strong>
+      } @else {
+        <vp-dashboard-estado [inverso]="true" [cargando]="ingresos().cargando" [error]="ingresos().error" (reintentar)="reintentar('ingresos')"/>
+      }
+      <div class="metric-footer">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        <span>{{ etiquetaPeriodo() }} @if (periodoParcial()) { · Parcial } @else if (periodoFuturo()) { · Periodo futuro }</span>
+      </div>
     </article>
-    <article class="metric-card" aria-labelledby="egresos-titulo">
-      <div class="metric-heading"><h2 id="egresos-titulo">Egresos por devoluciones</h2><span class="metric-icon expense"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este indicador se habilitará próximamente."/>
+
+    <article class="metric-card" aria-labelledby="egresos-titulo" [attr.aria-busy]="egresos().cargando">
+      <div class="metric-heading">
+        <h2 id="egresos-titulo">Egresos por devoluciones</h2>
+        <span class="metric-icon expense"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+      </div>
+      @if (egresos().datos; as datos) {
+        <strong class="metric-value">{{ datos.total | currency:'PEN':'S/ ':'1.2-2' }}</strong>
+      } @else {
+        <vp-dashboard-estado [cargando]="egresos().cargando" [error]="egresos().error" (reintentar)="reintentar('egresos')"/>
+      }
+      <div class="metric-footer">
+        <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+        <span>Solo devoluciones completadas</span>
+      </div>
     </article>
   </div>
+
+  <!-- Bloques pendientes de backend en próximos incrementos -->
 
   <div class="annual-grid">
     <article class="dashboard-panel" aria-labelledby="ingresos-mes-titulo">

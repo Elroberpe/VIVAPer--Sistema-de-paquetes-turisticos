@@ -5,11 +5,29 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { DashboardAdmin } from './dashboard';
 import { DashboardRepository } from '../../data-access/dashboard.repository';
-import { DASHBOARD_AHORA, PeriodoDashboard, RankingDashboard } from '../../models/dashboard';
+import { DASHBOARD_AHORA, MontoDashboard, PeriodoDashboard, RankingDashboard } from '../../models/dashboard';
 
 describe('DashboardAdmin', () => {
+  let ingresosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['ingresos']>>>;
+  let egresosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['egresos']>>>;
   let paquetesMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['paquetes']>>>;
   let destinosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['destinos']>>>;
+
+  const montoIngresos: MontoDashboard = {
+    anio: 2026,
+    mes: 12,
+    moneda: 'PEN',
+    total: 3200,
+    consultadoEn: '2026-12-14T10:00:00-05:00'
+  };
+
+  const montoEgresos: MontoDashboard = {
+    anio: 2026,
+    mes: 12,
+    moneda: 'PEN',
+    total: 560,
+    consultadoEn: '2026-12-14T10:00:00-05:00'
+  };
 
   const rankingPaquetes: RankingDashboard = {
     anio: 2026,
@@ -26,6 +44,8 @@ describe('DashboardAdmin', () => {
   };
 
   beforeEach(() => {
+    ingresosMock = vi.fn(() => of(montoIngresos));
+    egresosMock = vi.fn(() => of(montoEgresos));
     paquetesMock = vi.fn(() => of(rankingPaquetes));
     destinosMock = vi.fn(() => of(rankingDestinos));
 
@@ -37,6 +57,8 @@ describe('DashboardAdmin', () => {
         {
           provide: DashboardRepository,
           useValue: {
+            ingresos: (periodo: PeriodoDashboard) => ingresosMock(periodo),
+            egresos: (periodo: PeriodoDashboard) => egresosMock(periodo),
             paquetes: (periodo: PeriodoDashboard) => paquetesMock(periodo),
             destinos: (periodo: PeriodoDashboard) => destinosMock(periodo)
           }
@@ -45,17 +67,39 @@ describe('DashboardAdmin', () => {
     });
   });
 
-  it('muestra los dos rankings reales y marca como no disponibles los bloques pendientes', async () => {
+  it('muestra ingresos, egresos y rankings reales, y marca como no disponibles los 3 bloques pendientes', async () => {
     const harness = await RouterTestingHarness.create('/admin/dashboard');
     const texto = harness.routeNativeElement?.textContent ?? '';
 
+    expect(ingresosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
+    expect(egresosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
     expect(paquetesMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
     expect(destinosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
+    expect(texto).toContain('3,200.00');
+    expect(texto).toContain('560.00');
     expect(texto).toContain('Machu Picchu Clásico');
     expect(texto).toContain('Cusco');
     expect(texto).not.toContain('Datos de prueba');
-    // Los 5 bloques sin backend muestran "No disponible por ahora."
-    expect(texto.match(/No disponible por ahora\./g)?.length).toBe(5);
+    // Los 3 bloques sin backend (2 gráficos anuales y tabla de pendientes) muestran "No disponible por ahora."
+    expect(texto.match(/No disponible por ahora\./g)?.length).toBe(3);
+  });
+
+  it('mantiene visibles los demás indicadores cuando ingresos falla y permite reintentar', async () => {
+    ingresosMock.mockReturnValueOnce(throwError(() => new Error('fallo de red')));
+
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const elemento = harness.routeNativeElement!;
+
+    expect(elemento.textContent).toContain('No pudimos cargar este indicador. Vuelve a intentarlo.');
+    expect(elemento.textContent).toContain('560.00');
+    expect(elemento.textContent).toContain('Cusco');
+
+    const botonReintentar = elemento.querySelector<HTMLButtonElement>('.income-card button');
+    botonReintentar?.click();
+    harness.detectChanges();
+
+    expect(ingresosMock).toHaveBeenCalledTimes(2);
+    expect(elemento.textContent).toContain('3,200.00');
   });
 
   it('mantiene visible un ranking cuando el otro falla y permite reintentar', async () => {

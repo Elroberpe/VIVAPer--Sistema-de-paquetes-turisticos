@@ -8,14 +8,19 @@ select { background-color: var(--color-card); color: var(--color-brand); border:
 .filter-controls label:first-child select { min-width: 142px; }
 select:focus-visible { outline: 2px solid var(--color-action); outline-offset: 3px; }
 .overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.metric-card { display: flex; flex-direction: column; border: 1px solid var(--color-border-subtle); background: var(--color-card); border-radius: var(--radius-card); padding: 20px 22px 12px; box-shadow: var(--shadow-card); min-width: 0; }
+.metric-card { display: flex; flex-direction: column; border: 1px solid var(--color-border-subtle); background: var(--color-card); border-radius: var(--radius-card); padding: 20px 22px 0; box-shadow: var(--shadow-card); min-width: 0; }
 .metric-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .metric-heading h2 { font-size: 11px; font-weight: 500; color: var(--color-text-muted); margin: 0; line-height: 1.7; }
 .metric-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; background: var(--color-subtle); font-size: 17px; }
 .metric-icon.expense { background: var(--vp-secondary-fixed); color: var(--vp-on-secondary-fixed-variant); }
+.metric-value { display: block; margin: 15px 0 20px; font-size: clamp(24px, 2.3vw, 34px); font-weight: 700; letter-spacing: -1.2px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric-footer { margin-top: auto; border-top: 1px solid var(--color-border-subtle); display: flex; align-items: center; gap: 7px; padding: 13px 0 15px; color: var(--color-text-muted); font-size: 9px; line-height: 1.6; }
+.metric-footer i { font-size: 12px; }
 .income-card { background: var(--color-brand); color: var(--color-on-brand); }
 .income-card .metric-heading h2 { color: var(--vp-primary-fixed-dim); }
 .income-card .metric-icon { background: var(--vp-on-primary-fixed-variant); color: var(--vp-tertiary-fixed); }
+.income-card .metric-footer { border-color: var(--vp-on-primary-fixed-variant); color: var(--vp-primary-fixed-dim); }
+.income-card .metric-footer i { color: var(--vp-tertiary-fixed); }
 .pending-panel { margin-top: 24px; }
 .pending-panel .records-heading { flex-wrap: wrap; gap: 10px; }
 .annual-grid, .rankings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; margin-top: 24px; }
@@ -30,8 +35,8 @@ select:focus-visible { outline: 2px solid var(--color-action); outline-offset: 3
 .section-link { display: inline-flex; align-items: center; gap: 6px; padding-block: 8px; color: var(--color-brand); font-size: 10px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .section-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .section-link i { font-size: 10px; }
-@media (width < 1200px) { .metric-card { padding-inline: 17px; } .dashboard-panel { padding-inline: 18px; } .metric-heading h2 { font-size: 10px; } }
-@media (width < 1000px) and (width >= 850px) { .overview-grid { gap: 12px; } .annual-grid, .rankings-grid { grid-template-columns: 1fr; } }
+@media (width < 1200px) { .metric-card { padding-inline: 17px; } .metric-value { font-size: 26px; } .dashboard-panel { padding-inline: 18px; } .metric-heading h2 { font-size: 10px; } }
+@media (width < 1000px) and (width >= 850px) { .overview-grid { gap: 12px; } .metric-value { font-size: 23px; } .annual-grid, .rankings-grid { grid-template-columns: 1fr; } }
 @media (width < 1100px) { .annual-grid, .rankings-grid { grid-template-columns: 1fr; } }
-@media (width < 700px) { .dashboard-heading { align-items: flex-start; flex-wrap: wrap; gap: 14px; } .filter-controls { flex-wrap: wrap; } .filter-controls label { gap: 6px; } .overview-grid { grid-template-columns: 1fr; gap: 12px; } .metric-card { padding: 17px 20px 10px; } .metric-heading h2 { font-size: 12px; } .annual-grid, .rankings-grid { grid-template-columns: 1fr; gap: 16px; } .dashboard-panel { padding: 19px 17px 17px; } }
+@media (width < 700px) { .dashboard-heading { align-items: flex-start; flex-wrap: wrap; gap: 14px; } .filter-controls { flex-wrap: wrap; } .filter-controls label { gap: 6px; } .overview-grid { grid-template-columns: 1fr; gap: 12px; } .metric-card { padding: 17px 20px 0; } .metric-value { font-size: 30px; margin-top: 9px; } .metric-heading h2 { font-size: 12px; } .metric-footer { padding-block: 11px; } .annual-grid, .rankings-grid { grid-template-columns: 1fr; gap: 16px; } .dashboard-panel { padding: 19px 17px 17px; } }
 @media (width < 450px) { .filter-controls { width: 100%; } .filter-controls label { flex: 1; } .filter-controls select, .filter-controls label:first-child select { min-width: 0; width: 100%; } .ranking-panel .panel-heading { flex-wrap: wrap; gap: 8px; } .ranking-title { gap: 8px; } .panel-heading h2 { font-size: 12px; } .panel-heading p { font-size: 9px; } }
