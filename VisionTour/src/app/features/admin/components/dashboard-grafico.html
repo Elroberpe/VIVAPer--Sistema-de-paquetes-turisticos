@@ -1,0 +1,34 @@
+<div class="chart-insight" aria-live="polite">
+  @if (destacado(); as punto) {
+    <strong>@if (moneda()) { {{ punto.valor | currency:'PEN':'S/ ':'1.2-2' }} } @else { {{ punto.valor | number }} <small>reservas</small> }</strong>
+    <span>{{ meses[punto.mes - 1] }} {{ anio() }} @if (esParcial(punto.mes)) { <span class="partial">Mes en curso</span> }</span>
+  } @else { <strong>Sin datos</strong><span>Este año todavía no tiene movimientos.</span> }
+</div>
+<div class="plot-scroll" role="region" [attr.aria-label]="titulo() + ', gráfico desplazable'" tabindex="0"><svg class="chart" viewBox="0 0 620 250" role="img" [attr.aria-labelledby]="id() + '-svg-title ' + id() + '-svg-desc'">
+  <title [attr.id]="id() + '-svg-title'">{{ titulo() }} — {{ anio() }}</title>
+  <desc [attr.id]="id() + '-svg-desc'">Enero a diciembre. Los meses futuros no tienen datos. Consulta los valores exactos en la tabla debajo del gráfico.</desc>
+  <defs><linearGradient [attr.id]="id() + '-fill'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--color-action)" stop-opacity=".18"/><stop offset="100%" stop-color="var(--color-action)" stop-opacity="0"/></linearGradient></defs>
+  @for (linea of lineas(); track linea.y) {
+    <line x1="62" x2="602" [attr.y1]="linea.y" [attr.y2]="linea.y" class="grid-line"/>
+    <text x="47" [attr.y]="linea.y + 4" text-anchor="end" class="axis-value">{{ linea.texto }}</text>
+  }
+  @if (moneda()) {
+    <path [attr.d]="relleno()" [attr.fill]="'url(#' + id() + '-fill)'"/>
+    <path [attr.d]="trazado()" class="income-line"/>
+  }
+  @for (punto of puntos(); track punto.mes; let indice = $index) {
+    @if (punto.valor !== null) {
+      @if (moneda()) {
+        <circle [attr.cx]="punto.x" [attr.cy]="punto.y" r="6" class="income-point" tabindex="0" [attr.aria-label]="describir(punto.mes, punto.valor)" (focus)="seleccionado.set(indice)" (mouseenter)="seleccionado.set(indice)"><title>{{ describir(punto.mes, punto.valor) }}</title></circle>
+      } @else {
+        <rect [attr.x]="punto.x - 13" [attr.y]="punto.y" width="26" [attr.height]="210 - punto.y || 2" rx="5" class="reservation-bar" [class.current]="esParcial(punto.mes)" tabindex="0" [attr.aria-label]="describir(punto.mes, punto.valor)" (focus)="seleccionado.set(indice)" (mouseenter)="seleccionado.set(indice)"><title>{{ describir(punto.mes, punto.valor) }}</title></rect>
+      }
+    } @else { <line [attr.x1]="punto.x - 8" [attr.x2]="punto.x + 8" y1="209" y2="209" class="future-mark"/> }
+    <text [attr.x]="punto.x" y="237" text-anchor="middle" class="month-label" [class.future]="punto.valor === null">{{ meses[indice].slice(0, 3) }}</text>
+  }
+</svg></div>
+@if (!tieneActividad()) { <p class="no-activity">No hay {{ moneda() ? 'ingresos confirmados' : 'reservas registradas' }} en los meses consultados.</p> }
+<div class="chart-bottom"><span class="chart-legend"><i [class.income]="moneda()" aria-hidden="true"></i>{{ moneda() ? 'Cobros aprobados' : 'Reservas registradas' }}</span></div>
+<details class="chart-data"><summary>Ver datos por mes</summary><div class="table-scroll"><table><caption class="visually-hidden">{{ titulo() }} de {{ anio() }}</caption><thead><tr><th scope="col">Mes</th><th scope="col">{{ moneda() ? 'Ingresos confirmados' : 'Reservas' }}</th></tr></thead><tbody>
+  @for (punto of puntos(); track punto.mes) { <tr><th scope="row">{{ meses[punto.mes - 1] }} @if (esParcial(punto.mes)) { <small>(parcial)</small> }</th><td>@if (punto.valor === null) { Sin datos } @else if (moneda()) { {{ punto.valor | currency:'PEN':'S/ ':'1.2-2' }} } @else { {{ punto.valor | number }} }</td></tr> }
+</tbody></table></div></details>

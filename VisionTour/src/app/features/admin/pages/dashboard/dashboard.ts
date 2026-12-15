@@ -7,11 +7,12 @@ import { BehaviorSubject, Observable, catchError, combineLatest, map, of, startW
 import { DashboardRepository } from '../../data-access/dashboard.repository';
 import { DASHBOARD_AHORA, EstadoDashboard, MESES_DASHBOARD, periodoEnPeru } from '../../models/dashboard';
 import { DashboardEstado } from '../../components/dashboard-estado';
+import { DashboardGrafico } from '../../components/dashboard-grafico';
 import { DashboardRanking } from '../../components/dashboard-ranking';
 
 @Component({
   selector: 'vp-dashboard-admin',
-  imports: [CurrencyPipe, FormsModule, RouterLink, DashboardEstado, DashboardRanking],
+  imports: [CurrencyPipe, FormsModule, RouterLink, DashboardEstado, DashboardGrafico, DashboardRanking],
   templateUrl: './dashboard.html',
   styleUrls: ['../gestion.css', './dashboard.css']
 })
@@ -29,14 +30,17 @@ export class DashboardAdmin {
   private readonly recargas = {
     ingresos: new BehaviorSubject(0),
     egresos: new BehaviorSubject(0),
+    ingresosAnuales: new BehaviorSubject(0),
     paquetes: new BehaviorSubject(0),
     destinos: new BehaviorSubject(0)
   };
 
   readonly periodo = computed(
-    () => ({ anio: this.leerAnio(), mes: this.leerMes() }),
+    () => ({ anio: this.leerAnio('anio'), mes: this.leerMes() }),
     { equal: (a, b) => a.anio === b.anio && a.mes === b.mes }
   );
+  // Filtro anual independiente para el gráfico de ingresos por mes.
+  readonly anioIngresos = computed(() => this.leerAnio('anioIngresos'));
   readonly etiquetaPeriodo = computed(() => `${this.meses[this.periodo().mes - 1]} ${this.periodo().anio}`);
   readonly periodoParcial = computed(() => this.periodo().anio === this.hoy.anio && this.periodo().mes === this.hoy.mes);
   readonly periodoFuturo = computed(() => this.periodo().anio === this.hoy.anio && this.periodo().mes > this.hoy.mes);
@@ -44,10 +48,12 @@ export class DashboardAdmin {
   // Cada indicador consulta su endpoint por separado con switchMap para descartar respuestas obsoletas.
   readonly ingresos = this.consultar(this.periodo, periodo => this.repo.ingresos(periodo), 'ingresos');
   readonly egresos = this.consultar(this.periodo, periodo => this.repo.egresos(periodo), 'egresos');
+  readonly ingresosAnuales = this.consultar(this.anioIngresos, anio => this.repo.ingresosPorMes(anio), 'ingresosAnuales');
   readonly paquetes = this.consultar(this.periodo, periodo => this.repo.paquetes(periodo), 'paquetes');
   readonly destinos = this.consultar(this.periodo, periodo => this.repo.destinos(periodo), 'destinos');
+  readonly valoresIngresos = computed(() => this.ingresosAnuales().datos?.meses.map(m => m.total) ?? []);
 
-  cambiarFiltro(clave: 'mes' | 'anio', valor: string | number) {
+  cambiarFiltro(clave: 'mes' | 'anio' | 'anioIngresos', valor: string | number) {
     const numero = Number(valor);
     if (!Number.isInteger(numero) || (clave === 'mes' ? numero < 1 || numero > 12 : !this.anios.includes(numero))) return;
     void this.router.navigate([], { relativeTo: this.route, queryParams: { [clave]: numero }, queryParamsHandling: 'merge' });
@@ -58,8 +64,8 @@ export class DashboardAdmin {
     recarga.next(recarga.value + 1);
   }
 
-  private leerAnio() {
-    const valor = Number(this.parametros().get('anio'));
+  private leerAnio(clave: 'anio' | 'anioIngresos') {
+    const valor = Number(this.parametros().get(clave));
     return this.anios.includes(valor) ? valor : this.hoy.anio;
   }
 

@@ -42,12 +42,23 @@
     </article>
   </div>
 
-  <!-- Bloques pendientes de backend en próximos incrementos -->
-
+  <!-- Serie anual de ingresos conectada al backend; reservas anuales pendiente -->
   <div class="annual-grid">
-    <article class="dashboard-panel" aria-labelledby="ingresos-mes-titulo">
-      <header class="panel-heading"><h2 id="ingresos-mes-titulo">Ingresos por mes</h2></header>
-      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este gráfico se habilitará próximamente."/>
+    <article class="dashboard-panel" aria-labelledby="ingresos-mes-titulo" [attr.aria-busy]="ingresosAnuales().cargando">
+      <header class="panel-heading">
+        <h2 id="ingresos-mes-titulo">Ingresos por mes</h2>
+        <label class="year-filter">
+          <span class="visually-hidden">Año de ingresos mensuales</span>
+          <select aria-label="Año de ingresos mensuales" [ngModel]="anioIngresos()" (ngModelChange)="cambiarFiltro('anioIngresos', $event)">
+            @for (anio of anios; track anio) { <option [ngValue]="anio">{{ anio }}</option> }
+          </select>
+        </label>
+      </header>
+      @if (ingresosAnuales().datos; as datos) {
+        <vp-dashboard-grafico id="grafico-ingresos" titulo="Ingresos por mes" [valores]="valoresIngresos()" [anio]="datos.anio" [consultadoEn]="datos.consultadoEn" [moneda]="true"/>
+      } @else {
+        <vp-dashboard-estado [cargando]="ingresosAnuales().cargando" [error]="ingresosAnuales().error" (reintentar)="reintentar('ingresosAnuales')"/>
+      }
     </article>
     <article class="dashboard-panel" aria-labelledby="reservas-mes-titulo">
       <header class="panel-heading"><h2 id="reservas-mes-titulo">Reservas por mes</h2></header>

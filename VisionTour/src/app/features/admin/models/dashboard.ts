@@ -18,6 +18,20 @@ export interface MontoDashboard extends PeriodoDashboard {
   consultadoEn: string;
 }
 
+// Monto mensual dentro de la serie anual; null representa un mes futuro sin datos.
+export interface MesIngresosDashboard {
+  mes: number;
+  total: number | null;
+}
+
+// Serie anual de ingresos confirmados por mes (enero a diciembre).
+export interface IngresosAnualesDashboard {
+  anio: number;
+  moneda: 'PEN';
+  meses: MesIngresosDashboard[];
+  consultadoEn: string;
+}
+
 // Estructura común para los rankings (paquetes y destinos) que consume la vista.
 export interface ElementoRankingDashboard {
   id: number;

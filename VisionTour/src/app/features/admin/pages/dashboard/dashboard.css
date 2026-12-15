@@ -25,9 +25,10 @@ select:focus-visible { outline: 2px solid var(--color-action); outline-offset: 3
 .pending-panel .records-heading { flex-wrap: wrap; gap: 10px; }
 .annual-grid, .rankings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; margin-top: 24px; }
 .dashboard-panel { min-width: 0; background: var(--color-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 22px 23px 19px; }
-.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .panel-heading h2 { margin: 0; font-size: 13px; line-height: 1.5; font-weight: 600; letter-spacing: -.2px; }
 .panel-heading p { margin: 5px 0 0; font-size: 10px; line-height: 1.7; color: var(--color-text-muted); }
+.year-filter { flex-shrink: 0; } .year-filter select { min-height: 33px; background-color: var(--color-canvas); padding: 5px 22px 5px 9px; font-size: 10px; }
 .ranking-panel .panel-heading { margin-bottom: 28px; align-items: center; }
 .ranking-title { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .panel-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--color-subtle); color: var(--vp-surface-tint); font-size: 17px; flex-shrink: 0; }
