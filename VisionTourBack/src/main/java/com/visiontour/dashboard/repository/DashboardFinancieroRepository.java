@@ -11,30 +11,35 @@ public interface DashboardFinancieroRepository
         extends Repository<Pago, Long> {
 
     @Query(value = """
-            SELECT COALESCE(SUM(r.precio_total), 0)
-            FROM pagos p
-            JOIN reservas r ON r.id = p.reserva_id
-            JOIN pago_comprobantes pc ON pc.pago_id = p.id
-            WHERE p.estado = 'APROBADO'
-              AND pc.estado = 'APROBADO'
-              AND pc.fecha_revision >= :desde
-              AND pc.fecha_revision < :hasta
-            """, nativeQuery = true)
+        SELECT COALESCE(SUM(r.precio_total), 0)
+        FROM pagos p
+        JOIN reservas r ON r.id = p.reserva_id
+        WHERE p.estado = 'APROBADO'
+          AND EXISTS (
+              SELECT 1
+              FROM reserva_decisiones rd
+              WHERE rd.reserva_id = r.id
+                AND rd.accion = 'CONFIRMACION'
+                AND rd.fecha >= :desde
+                AND rd.fecha < :hasta
+          )
+        """, nativeQuery = true)
     BigDecimal sumarIngresosAprobados(
             @Param("desde") LocalDateTime desde,
             @Param("hasta") LocalDateTime hasta);
 
     @Query(value = """
-            SELECT COALESCE(SUM(d.monto_devuelto), 0)
-            FROM pago_devoluciones d
-            JOIN pagos p ON p.id = d.pago_id
-            WHERE p.estado = 'RECHAZADO'
-              AND d.fecha_solicitud >= :desde
-              AND d.fecha_solicitud < :hasta
-            """, nativeQuery = true)
-    BigDecimal sumarIngresosRetenidos(
-            @Param("desde") LocalDateTime desde,
-            @Param("hasta") LocalDateTime hasta);
+        SELECT COUNT(*)
+        FROM pagos p
+        WHERE p.estado = 'APROBADO'
+          AND (
+              SELECT COUNT(*)
+              FROM reserva_decisiones rd
+              WHERE rd.reserva_id = p.reserva_id
+                AND rd.accion = 'CONFIRMACION'
+          ) <> 1
+        """, nativeQuery = true)
+    long contarPagosAprobadosConConfirmacionInconsistente();
 
     @Query(value = """
             SELECT COALESCE(SUM(d.monto_devuelto), 0)

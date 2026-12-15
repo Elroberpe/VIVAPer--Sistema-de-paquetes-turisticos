@@ -16,6 +16,9 @@ import com.visiontour.pago.enums.EstadoComprobante;
 import com.visiontour.pago.enums.MetodoPago;
 import com.visiontour.devolucion.entity.PagoDevolucion;
 import com.visiontour.devolucion.enums.EstadoDevolucion;
+import com.visiontour.reserva.entity.Reserva;
+import com.visiontour.reserva.entity.ReservaDecision;
+import com.visiontour.reserva.enums.AccionReserva;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 
@@ -95,10 +98,10 @@ class DashboardFinancieroRepositoryTests {
         assertThat(repository.sumarIngresosAprobados(desde, hasta))
                 .isZero();
 
-        assertThat(repository.sumarIngresosRetenidos(desde, hasta))
+        assertThat(repository.sumarDevolucionesRealizadas(desde, hasta))
                 .isZero();
 
-        assertThat(repository.sumarDevolucionesRealizadas(desde, hasta))
+        assertThat(repository.contarPagosAprobadosConConfirmacionInconsistente())
                 .isZero();
     }
 
@@ -106,52 +109,165 @@ class DashboardFinancieroRepositoryTests {
     void debeSumarSoloIngresosAprobadosDentroDelPeriodo() {
 
         crearPago(-90001, "APROBADO", 500, desde);
-        crearPago(-90002, "APROBADO", 300, hasta.minusSeconds(1));
+        crearPago(-90002, "APROBADO", 500, hasta.minusSeconds(1));
         crearPago(-90003, "APROBADO", 200, hasta);
         crearPago(-90004, "APROBADO", 100, desde.minusSeconds(1));
-        crearPago(-90005, "RECHAZADO", 400, desde.plusDays(5));
+        crearPago(-90005, "RECHAZADO", 400, desde);
+        crearPago(-90006, "EN_REVISION", 300, desde);
+
+        registrarDecision(-90001, AccionReserva.CONFIRMACION, desde);
+        registrarDecision(-90002, AccionReserva.CONFIRMACION,
+                hasta.minusSeconds(1));
+        registrarDecision(-90003, AccionReserva.CONFIRMACION, hasta);
+        registrarDecision(-90004, AccionReserva.CONFIRMACION,
+                desde.minusSeconds(1));
+
+        assertThat(repository.sumarIngresosAprobados(desde, hasta))
+                .isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void debeUsarFechaConfirmacionAunqueExistanDosComprobantes() {
+
+        crearPago(-90001, "APROBADO", 800, desde.minusDays(1));
+
+        jdbc.update("""
+            UPDATE pago_comprobantes
+            SET estado = 'RECHAZADO'
+            WHERE pago_id = ? AND numero_version = 1
+            """, -90001L);
+
+        PagoComprobante segundo = new PagoComprobante();
+
+        segundo.setPago(
+                entityManager.getReference(Pago.class, -90001L));
+        segundo.setNumeroVersion(2);
+        segundo.setMetodoPago(MetodoPago.YAPE);
+        segundo.setRutaArchivo("segundo.png");
+        segundo.setEstado(EstadoComprobante.APROBADO);
+        segundo.setFechaEnvio(desde.minusDays(1));
+        segundo.setFechaRevision(desde.minusDays(1));
+
+        entityManager.persist(segundo);
+
+        registrarDecision(-90001, AccionReserva.RETENCION,
+                desde.minusDays(1));
+
+        registrarDecision(-90001, AccionReserva.CONFIRMACION,
+                desde.plusDays(2));
+
+        assertThat(repository.sumarIngresosAprobados(desde, hasta))
+                .isEqualByComparingTo("800.00");
+
+        assertThat(repository.sumarIngresosAprobados(
+                desde.minusMonths(1), desde))
+                .isZero();
+    }
+
+    @Test
+    void debeConservarIngresoSiLaReservaSeCancelaPosteriormente() {
+
+        crearPago(-90001, "APROBADO", 800, desde.minusDays(5));
+
+        registrarDecision(-90001, AccionReserva.CONFIRMACION,
+                desde.minusDays(5));
+
+        jdbc.update("""
+            UPDATE reservas
+            SET estado = 'CANCELADA'
+            WHERE id = ?
+            """, -90001L);
+
+        registrarDecision(-90001, AccionReserva.CANCELACION,
+                desde.plusDays(2));
+
+        crearDevolucion(-90001, "COMPLETADA", 560,
+                desde.plusDays(2), hasta.plusDays(1));
+
+        assertThat(repository.sumarIngresosAprobados(
+                desde.minusMonths(1), desde))
+                .isEqualByComparingTo("800.00");
+
+        assertThat(repository.sumarIngresosAprobados(desde, hasta))
+                .isZero();
+
+        assertThat(repository.sumarDevolucionesRealizadas(desde, hasta))
+                .isZero();
+
+        assertThat(repository.sumarDevolucionesRealizadas(
+                hasta, hasta.plusMonths(1)))
+                .isEqualByComparingTo("560.00");
+    }
+
+    @Test
+    void debeSumarSoloDevolucionesCompletadasEnElPeriodo() {
+
+        crearPago(-90001, "RECHAZADO", 800, desde);
+        crearPago(-90002, "APROBADO", 800, desde);
+        crearPago(-90003, "RECHAZADO", 400, desde);
+        crearPago(-90004, "RECHAZADO", 300, desde);
+
+        registrarDecision(-90002, AccionReserva.CONFIRMACION, desde);
+
+        crearDevolucion(-90001, "PENDIENTE", 800, desde, null);
+
+        crearDevolucion(-90002, "COMPLETADA", 560,
+                desde, desde.plusDays(1));
+
+        crearDevolucion(-90003, "COMPLETADA", 400,
+                desde, hasta);
+
+        crearDevolucion(-90004, "COMPLETADA", 300,
+                desde.minusDays(2), desde);
+
+        assertThat(repository.sumarDevolucionesRealizadas(desde, hasta))
+                .isEqualByComparingTo("860.00");
 
         assertThat(repository.sumarIngresosAprobados(desde, hasta))
                 .isEqualByComparingTo("800.00");
     }
 
     @Test
-    void debeSumarIngresosRetenidosConAbono() {
+    void debeDetectarConfirmacionesAusentesYDuplicadas() {
 
-        crearPago(-90001, "RECHAZADO", 200, desde);
-        crearPago(-90002, "RECHAZADO", 300, desde);
-        crearPago(-90003, "RECHAZADO", 400, desde);
-        crearPago(-90004, "APROBADO", 500, desde);
+        crearPago(-90001, "APROBADO", 200, desde);
+        crearPago(-90002, "APROBADO", 300, desde);
+        crearPago(-90003, "APROBADO", 400, desde);
+        crearPago(-90004, "RECHAZADO", 500, desde);
 
-        crearDevolucion(-90001, "PENDIENTE", 200, desde, null);
-        crearDevolucion(-90002, "COMPLETADA", 300, desde,
+        registrarDecision(-90002, AccionReserva.CONFIRMACION, desde);
+        registrarDecision(-90002, AccionReserva.CONFIRMACION,
                 desde.plusDays(1));
-        crearDevolucion(-90004, "PENDIENTE", 100, desde, null);
 
-        assertThat(repository.sumarIngresosRetenidos(desde, hasta))
-                .isEqualByComparingTo("500.00");
+        registrarDecision(-90003, AccionReserva.CONFIRMACION, desde);
+
+        assertThat(repository.contarPagosAprobadosConConfirmacionInconsistente())
+                .isEqualTo(2L);
     }
 
     @Test
-    void debeSumarSoloDevolucionesCompletadasEnElPeriodo() {
+    void debeIncluirUltimoDiaDeFebreroBisiesto() {
 
-        crearPago(-90001, "RECHAZADO", 200, desde);
-        crearPago(-90002, "RECHAZADO", 300, desde);
-        crearPago(-90003, "RECHAZADO", 400, desde);
-        crearPago(-90004, "RECHAZADO", 500, desde);
+        LocalDateTime inicioFebrero =
+                LocalDateTime.of(2028, 2, 1, 0, 0);
 
-        crearDevolucion(-90001, "PENDIENTE", 200, desde, null);
+        LocalDateTime inicioMarzo =
+                LocalDateTime.of(2028, 3, 1, 0, 0);
 
-        crearDevolucion(-90002, "COMPLETADA", 300, desde,
-                desde.plusDays(1));
+        crearPago(-90001, "APROBADO", 150,
+                inicioMarzo.minusSeconds(1));
 
-        crearDevolucion(-90003, "COMPLETADA", 400, desde, hasta);
+        crearPago(-90002, "APROBADO", 200, inicioMarzo);
 
-        crearDevolucion(-90004, "COMPLETADA", 500,
-                desde.minusDays(2), desde);
+        registrarDecision(-90001, AccionReserva.CONFIRMACION,
+                inicioMarzo.minusSeconds(1));
 
-        assertThat(repository.sumarDevolucionesRealizadas(desde, hasta))
-                .isEqualByComparingTo("800.00");
+        registrarDecision(-90002, AccionReserva.CONFIRMACION,
+                inicioMarzo);
+
+        assertThat(repository.sumarIngresosAprobados(
+                inicioFebrero, inicioMarzo))
+                .isEqualByComparingTo("150.00");
     }
 
     private void crearPago(
@@ -216,6 +332,22 @@ class DashboardFinancieroRepositoryTests {
         devolucion.setFechaDevolucion(fechaDevolucion);
 
         entityManager.persist(devolucion);
+        entityManager.flush();
+    }
+    private void registrarDecision(
+            long reservaId,
+            AccionReserva accion,
+            LocalDateTime fecha) {
+
+        ReservaDecision decision = new ReservaDecision();
+
+        decision.setReserva(
+                entityManager.getReference(Reserva.class, reservaId));
+
+        decision.setAccion(accion);
+        decision.setFecha(fecha);
+
+        entityManager.persist(decision);
         entityManager.flush();
     }
 }
