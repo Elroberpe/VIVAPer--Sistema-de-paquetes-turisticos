@@ -143,4 +143,94 @@ describe('DashboardApiRepository', () => {
     const respuesta = await promesa;
     expect(respuesta.resultados).toEqual([]);
   });
+
+  it('consulta reservas por mes conservando null en meses futuros y normalizando cantidades', async () => {
+    const promesa = firstValueFrom(repo.reservasPorMes(2026));
+
+    const req = http.expectOne('/api/admin/dashboard/reservas-por-mes?anio=2026');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      anio: 2026,
+      meses: [
+        { mes: 1, cantidadReservas: 12 },
+        { mes: 2, cantidadReservas: '8' },
+        { mes: 3, cantidadReservas: 0 },
+        { mes: 7, cantidadReservas: null }
+      ],
+      consultadoEn: '2026-06-15T10:00:00-05:00'
+    });
+
+    const respuesta = await promesa;
+    expect(respuesta).toEqual({
+      anio: 2026,
+      consultadoEn: '2026-06-15T10:00:00-05:00',
+      meses: [
+        { mes: 1, cantidadReservas: 12 },
+        { mes: 2, cantidadReservas: 8 },
+        { mes: 3, cantidadReservas: 0 },
+        { mes: 7, cantidadReservas: null }
+      ]
+    });
+  });
+
+  it('consulta reservas pendientes de revisión y normaliza total e importes', async () => {
+    const promesa = firstValueFrom(repo.pendientes());
+
+    const req = http.expectOne('/api/admin/dashboard/reservas-pendientes-revision');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      total: '2',
+      reservas: [
+        {
+          id: 104,
+          cliente: 'Ana Torres',
+          paquete: 'Machu Picchu Clásico',
+          fechaReserva: '2026-12-10T14:30:00-05:00',
+          fechaSalida: '2027-01-15',
+          cantidadPersonas: 2,
+          importe: '1600.00',
+          estadoReserva: 'PENDIENTE',
+          estadoPago: 'EN_REVISION',
+          tipoRevision: 'COMPROBANTE'
+        }
+      ],
+      consultadoEn: '2026-12-14T10:00:00-05:00'
+    });
+
+    const respuesta = await promesa;
+    expect(respuesta).toEqual({
+      total: 2,
+      consultadoEn: '2026-12-14T10:00:00-05:00',
+      reservas: [
+        {
+          id: 104,
+          cliente: 'Ana Torres',
+          paquete: 'Machu Picchu Clásico',
+          fechaReserva: '2026-12-10T14:30:00-05:00',
+          fechaSalida: '2027-01-15',
+          cantidadPersonas: 2,
+          importe: 1600,
+          estadoReserva: 'PENDIENTE',
+          estadoPago: 'EN_REVISION',
+          tipoRevision: 'COMPROBANTE'
+        }
+      ]
+    });
+  });
+
+  it('normaliza pendientes cuando el servidor responde con lista nula', async () => {
+    const promesa = firstValueFrom(repo.pendientes());
+    http.expectOne('/api/admin/dashboard/reservas-pendientes-revision').flush({
+      total: null,
+      reservas: null,
+      consultadoEn: '2026-12-14T10:00:00-05:00'
+    });
+
+    const respuesta = await promesa;
+    expect(respuesta).toEqual({
+      total: 0,
+      reservas: [],
+      consultadoEn: '2026-12-14T10:00:00-05:00'
+    });
+  });
 });

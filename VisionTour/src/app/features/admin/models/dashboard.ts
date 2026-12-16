@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { EstadoPago, EstadoReserva } from '../../reservas/models/reserva';
 
 // Reloj inyectable para calcular el periodo actual en pruebas sin depender del reloj del sistema.
 export const DASHBOARD_AHORA = new InjectionToken<Date>('DASHBOARD_AHORA', {
@@ -29,6 +30,40 @@ export interface IngresosAnualesDashboard {
   anio: number;
   moneda: 'PEN';
   meses: MesIngresosDashboard[];
+  consultadoEn: string;
+}
+
+// Cantidad de reservas mensual dentro de la serie anual; null representa un mes futuro sin datos.
+export interface MesReservasDashboard {
+  mes: number;
+  cantidadReservas: number | null;
+}
+
+// Serie anual de reservas registradas por mes (enero a diciembre).
+export interface ReservasAnualesDashboard {
+  anio: number;
+  meses: MesReservasDashboard[];
+  consultadoEn: string;
+}
+
+// Reserva pendiente de revisión administrativa (comprobante o resolución manual).
+export interface ReservaPendienteDashboard {
+  id: number;
+  cliente: string;
+  paquete: string;
+  fechaReserva: string;
+  fechaSalida: string;
+  cantidadPersonas: number;
+  importe: number;
+  estadoReserva: Extract<EstadoReserva, 'PENDIENTE' | 'OBSERVADA'>;
+  estadoPago: Extract<EstadoPago, 'EN_REVISION' | 'RECHAZADO'>;
+  tipoRevision: 'COMPROBANTE' | 'RESOLUCION_MANUAL';
+}
+
+// Listado de reservas pendientes de revisión con su total general.
+export interface PendientesDashboard {
+  total: number;
+  reservas: ReservaPendienteDashboard[];
   consultadoEn: string;
 }
 

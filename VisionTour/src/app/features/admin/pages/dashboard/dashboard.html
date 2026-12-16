@@ -42,7 +42,7 @@
     </article>
   </div>
 
-  <!-- Serie anual de ingresos conectada al backend; reservas anuales pendiente -->
+  <!-- Series anuales de ingresos y reservas conectadas al backend -->
   <div class="annual-grid">
     <article class="dashboard-panel" aria-labelledby="ingresos-mes-titulo" [attr.aria-busy]="ingresosAnuales().cargando">
       <header class="panel-heading">
@@ -60,9 +60,21 @@
         <vp-dashboard-estado [cargando]="ingresosAnuales().cargando" [error]="ingresosAnuales().error" (reintentar)="reintentar('ingresosAnuales')"/>
       }
     </article>
-    <article class="dashboard-panel" aria-labelledby="reservas-mes-titulo">
-      <header class="panel-heading"><h2 id="reservas-mes-titulo">Reservas por mes</h2></header>
-      <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este gráfico se habilitará próximamente."/>
+    <article class="dashboard-panel" aria-labelledby="reservas-mes-titulo" [attr.aria-busy]="reservasAnuales().cargando">
+      <header class="panel-heading">
+        <h2 id="reservas-mes-titulo">Reservas por mes</h2>
+        <label class="year-filter">
+          <span class="visually-hidden">Año de reservas mensuales</span>
+          <select aria-label="Año de reservas mensuales" [ngModel]="anioReservas()" (ngModelChange)="cambiarFiltro('anioReservas', $event)">
+            @for (anio of anios; track anio) { <option [ngValue]="anio">{{ anio }}</option> }
+          </select>
+        </label>
+      </header>
+      @if (reservasAnuales().datos; as datos) {
+        <vp-dashboard-grafico id="grafico-reservas" titulo="Reservas por mes" [valores]="valoresReservas()" [anio]="datos.anio" [consultadoEn]="datos.consultadoEn"/>
+      } @else {
+        <vp-dashboard-estado [cargando]="reservasAnuales().cargando" [error]="reservasAnuales().error" (reintentar)="reintentar('reservasAnuales')"/>
+      }
     </article>
   </div>
 
@@ -84,8 +96,65 @@
     </article>
   </div>
 
-  <section class="records-card pending-panel" aria-labelledby="pendientes-titulo">
-    <header class="records-heading"><h2 id="pendientes-titulo">Reservas pendientes de revisión</h2><a class="section-link" routerLink="/admin/reservas">Ver reservas <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></header>
-    <vp-dashboard-estado icono="bi-hourglass-split" vacio="No disponible por ahora." sugerencia="Este listado se habilitará próximamente."/>
+  <!-- Listado global de reservas pendientes de revisión administrativa -->
+  <section class="records-card pending-panel" aria-labelledby="pendientes-titulo" [attr.aria-busy]="pendientes().cargando">
+    <header class="records-heading">
+      <h2 id="pendientes-titulo">Reservas pendientes de revisión @if (pendientes().datos; as datos) { <span>{{ datos.total | number }}</span> }</h2>
+      <a class="section-link" routerLink="/admin/reservas">Ver reservas <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    </header>
+    @if (pendientes().datos; as datos) {
+      @if (datos.reservas.length) {
+        <div class="table-scroll pending-table-wrap" role="region" aria-label="Listado de reservas pendientes" tabindex="0">
+          <table class="management-table pending-table">
+            <caption class="visually-hidden">Reservas pendientes de revisar comprobante o resolver manualmente, de cualquier mes.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Reserva / Paquete</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Disponibilidad</th>
+                <th scope="col">Personas</th>
+                <th scope="col">Total</th>
+                <th scope="col">Estado reserva</th>
+                <th scope="col">Estado pago</th>
+                <th scope="col">Revisión</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (reserva of datos.reservas; track reserva.id) {
+                <tr>
+                  <td>
+                    <a class="record-primary pending-link" [routerLink]="['/admin/reservas', reserva.id]">
+                      <span class="record-symbol">#{{ reserva.id }}</span>
+                      <div>
+                        <strong>{{ reserva.paquete }}</strong>
+                        <small>#{{ reserva.id }} · {{ reserva.fechaReserva | date:'dd/MM/yyyy HH:mm':'-0500' }}</small>
+                      </div>
+                    </a>
+                  </td>
+                  <td><span class="secondary-cell">{{ reserva.cliente }}</span></td>
+                  <!-- fechaSalida llega como yyyy-MM-dd sin hora; se formatea sin offset para evitar desfase de día -->
+                  <td><span class="secondary-cell">{{ reserva.fechaSalida | date:'dd/MM/yyyy' }}</span></td>
+                  <td><span class="secondary-cell">{{ reserva.cantidadPersonas }}</span></td>
+                  <td><span class="price-cell">{{ reserva.importe | currency:'PEN':'S/ ':'1.2-2' }}</span></td>
+                  <td><span class="status-pill" [class]="claseReserva(reserva.estadoReserva)">{{ etiquetasReserva[reserva.estadoReserva] }}</span></td>
+                  <td><span class="status-pill" [class]="clasePago(reserva.estadoPago)">{{ etiquetasPago[reserva.estadoPago] }}</span></td>
+                  <td>
+                    @if (reserva.tipoRevision === 'RESOLUCION_MANUAL') {
+                      <span class="manual-indicator"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Revisión manual</span>
+                    } @else {
+                      <span class="secondary-cell">Comprobante</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <vp-dashboard-estado vacio="No hay reservas pendientes de revisión." sugerencia=""/>
+      }
+    } @else {
+      <vp-dashboard-estado [cargando]="pendientes().cargando" [error]="pendientes().error" (reintentar)="reintentar('pendientes')"/>
+    }
   </section>
 </section>
