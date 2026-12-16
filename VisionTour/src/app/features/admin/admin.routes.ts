@@ -9,6 +9,7 @@ import { cambiosPaquetesGuard } from './pages/paquetes/paquetes';
 
 export const ADMIN_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'usuarios' },
+  { path: 'dashboard', title: 'Dashboard · Administración VivaPeru', data: { seccion: 'dashboard' }, canActivate: [administradorGuard], loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardAdmin) },
   { path: 'usuarios', title: 'Usuarios · Administración VivaPeru', data: { seccion: 'usuarios' }, canActivate: [administradorGuard], loadComponent: () => import('./pages/usuarios/usuarios').then(m => m.UsuariosAdmin) },
   { path: 'paquetes', title: 'Paquetes · Administración VivaPeru', data: { seccion: 'paquetes' }, canActivate: [administradorGuard], canDeactivate: [cambiosPaquetesGuard], loadComponent: () => import('./pages/paquetes/paquetes').then(m => m.PaquetesAdmin) },
   { path: 'servicios', title: 'Servicios · Administración VivaPeru', data: { seccion: 'servicios' }, canActivate: [administradorGuard], canDeactivate: [cambiosServiciosGuard], loadComponent: () => import('./pages/servicios/servicios').then(m => m.ServiciosAdmin) },

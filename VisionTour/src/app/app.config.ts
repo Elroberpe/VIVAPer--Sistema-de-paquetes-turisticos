@@ -21,6 +21,8 @@ import { ProveedoresRepository } from './features/admin/data-access/proveedores.
 import { ProveedoresApiRepository } from './features/admin/data-access/proveedores-api.repository';
 import { DestinosRepository } from './features/destinos/data-access/destinos.repository';
 import { DestinosApiRepository } from './features/destinos/data-access/destinos-api.repository';
+import { DashboardRepository } from './features/admin/data-access/dashboard.repository';
+import { DashboardApiRepository } from './features/admin/data-access/dashboard-api.repository';
 import { ReportesRepository } from './features/admin/data-access/reportes.repository';
 import { ReportesApiRepository } from './features/admin/data-access/reportes-api.repository';
 
@@ -37,6 +39,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ServiciosRepository, useClass: ServiciosApiRepository },
     { provide: ProveedoresRepository, useClass: ProveedoresApiRepository },
     { provide: DestinosRepository, useClass: DestinosApiRepository },
+    { provide: DashboardRepository, useClass: DashboardApiRepository },
     { provide: ReportesRepository, useClass: ReportesApiRepository },
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }))
   ]

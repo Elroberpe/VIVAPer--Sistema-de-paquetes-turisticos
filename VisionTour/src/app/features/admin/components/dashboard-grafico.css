@@ -1,0 +1,31 @@
+:host { display: block; min-width: 0; }
+.chart-insight { min-height: 69px; display: flex; flex-direction: column; gap: 7px; padding-top: 5px; }
+.chart-insight > strong { font-size: 25px; font-weight: 700; letter-spacing: -.8px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.chart-insight strong small { font-size: 11px; font-weight: 400; color: var(--color-text-muted); letter-spacing: 0; }
+.chart-insight > span { color: var(--color-text-muted); font-size: 11px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.partial { background: var(--color-subtle); color: var(--color-text-muted); padding: 3px 6px; border-radius: 4px; font-size: 9px; }
+.chart { display: block; width: 100%; overflow: visible; margin-top: 10px; }
+.plot-scroll { overflow-x: auto; scrollbar-width: thin; }
+.grid-line { stroke: var(--color-border-subtle); stroke-dasharray: 3 5; }
+.axis-value, .month-label { fill: var(--color-text-muted); font-family: var(--font-family); font-size: 10px; }
+.month-label.future { opacity: .55; }
+.income-line { fill: none; stroke: var(--color-action); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.income-point { fill: var(--color-card); stroke: var(--color-action); stroke-width: 2; cursor: crosshair; }
+.income-point:hover, .income-point:focus { fill: var(--color-action); stroke-width: 4; outline: none; }
+.reservation-bar { fill: var(--color-brand); cursor: crosshair; }
+.reservation-bar.current { fill: var(--vp-surface-tint); }
+.reservation-bar:hover, .reservation-bar:focus { fill: var(--color-action); outline: none; }
+.future-mark { stroke: var(--color-border-control); stroke-width: 3; stroke-linecap: round; }
+.chart-bottom { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--color-text-muted); font-size: 9px; padding: 8px 0 12px; }
+.chart-legend { display: flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 7px; height: 7px; border-radius: 2px; background: var(--color-brand); }
+.chart-legend i.income { background: var(--color-action); }
+.chart-data { border-top: 1px solid var(--color-border-subtle); }
+.chart-data summary { font-size: 10px; font-weight: 500; color: var(--color-text-muted); padding-top: 13px; cursor: pointer; width: fit-content; }
+.table-scroll { max-height: 260px; overflow: auto; margin-top: 12px; }
+table { width: 100%; font-size: 11px; border-collapse: collapse; }
+th, td { padding: 8px; border-bottom: 1px solid var(--color-border-subtle); }
+th { text-align: left; font-weight: 500; } td { text-align: right; font-variant-numeric: tabular-nums; } thead th { background: var(--color-subtle); } thead th:last-child { text-align: right; }
+th small { color: var(--color-text-muted); font-weight: 400; }
+.no-activity { text-align: center; font-size: 11px; color: var(--color-text-muted); margin: 0 0 12px; }
+@media (width < 450px) { .chart-insight > strong { font-size: 23px; } .chart { min-width: 480px; } }

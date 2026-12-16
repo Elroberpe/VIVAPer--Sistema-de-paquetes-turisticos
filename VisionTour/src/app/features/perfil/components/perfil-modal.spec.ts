@@ -89,7 +89,7 @@ describe('Modal de perfil compartido entre administración y clientes', () => {
     expect(contenido.querySelector<HTMLInputElement>('#perfil-email')?.value).toBe(usuario.email);
     expect(contenido.querySelector<HTMLInputElement>('#perfil-email')?.readOnly).toBe(true);
     expect(Array.from(contenido.querySelectorAll('#perfil-form .form-label')).map(label => label.textContent)).toEqual(['Nombres', 'Apellidos', 'Usuario', 'Teléfono', 'Correo']);
-    expect(contenido.querySelectorAll('nav[aria-label="Secciones del panel"] a')).toHaveLength(7);
+    expect(contenido.querySelectorAll('nav[aria-label="Secciones del panel"] a')).toHaveLength(8);
     expect(contenido.querySelector('input[formControlName="email"]')).toBeNull();
     expect(contenido.querySelector('#perfil-form select')).toBeNull();
     expect(pagina.form.getRawValue()).toEqual({ nombre: 'Ana', apellido: 'Prueba', usuario: usuario.usuario, celular: usuario.celular });

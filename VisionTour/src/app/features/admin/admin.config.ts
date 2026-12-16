@@ -49,3 +49,9 @@ export const SECCIONES_ADMIN: ConfigSeccion[] = [
   { id: 'reservas', titulo: 'Reservas', singular: 'reserva', nuevo: 'Nueva reserva', icono: 'bi-calendar-check', grupo: 'RESERVAS Y PAGOS', descripcion: 'Supervisa las reservas, verifica comprobantes de pago y resuelve los casos pendientes.', estados: ['PENDIENTE', 'OBSERVADA', 'CONFIRMADA', 'VENCIDA', 'CANCELADA'], campos: [] },
   { id: 'reportes', titulo: 'Reportes', singular: 'reporte', nuevo: 'Exportar reporte', icono: 'bi-file-earmark-bar-graph', grupo: 'SEGUIMIENTO Y CONTROL', descripcion: 'Consulta y exporta los reportes mensuales operativos y financieros en Excel o CSV.', estados: [], campos: [] }
 ];
+
+// Dashboard es una vista de consulta gerencial, separada de las secciones CRUD.
+export const NAVEGACION_ADMIN = [
+  { id: 'dashboard' as const, titulo: 'Dashboard', icono: 'bi-grid-1x2' },
+  ...SECCIONES_ADMIN
+];
