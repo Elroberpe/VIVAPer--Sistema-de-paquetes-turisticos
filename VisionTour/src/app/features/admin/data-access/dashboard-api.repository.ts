@@ -4,8 +4,11 @@ import { map } from 'rxjs';
 import {
   IngresosAnualesDashboard,
   MontoDashboard,
+  PendientesDashboard,
   PeriodoDashboard,
-  RankingDashboard
+  RankingDashboard,
+  ReservaPendienteDashboard,
+  ReservasAnualesDashboard
 } from '../models/dashboard';
 import { DashboardRepository } from './dashboard.repository';
 
@@ -14,6 +17,18 @@ interface IngresosPorMesApiResponse {
   anio: number;
   moneda: 'PEN';
   meses: { mes: number; total: number | string | null | undefined }[] | null;
+  consultadoEn: string;
+}
+
+interface ReservasPorMesApiResponse {
+  anio: number;
+  meses: { mes: number; cantidadReservas: number | string | null | undefined }[] | null;
+  consultadoEn: string;
+}
+
+interface PendientesRevisionApiResponse {
+  total: number | string | null | undefined;
+  reservas: (Omit<ReservaPendienteDashboard, 'importe'> & { importe: number | string | null | undefined })[] | null;
   consultadoEn: string;
 }
 
@@ -65,6 +80,27 @@ export class DashboardApiRepository extends DashboardRepository {
       );
   }
 
+  // Consulta la serie anual de reservas por mes (enero a diciembre).
+  override reservasPorMes(anio: number) {
+    const params = new HttpParams().set('anio', anio);
+    return this.http
+      .get<ReservasPorMesApiResponse>(`${this.baseUrl}/reservas-por-mes`, { params })
+      .pipe(
+        // Conserva null para meses futuros y normaliza a número la cantidad de reservas.
+        map((respuesta): ReservasAnualesDashboard => ({
+          anio: respuesta.anio,
+          consultadoEn: respuesta.consultadoEn,
+          meses: (respuesta.meses ?? []).map(item => ({
+            mes: item.mes,
+            cantidadReservas:
+              item.cantidadReservas === null || item.cantidadReservas === undefined
+                ? null
+                : Number(item.cantidadReservas)
+          }))
+        }))
+      );
+  }
+
   override paquetes(periodo: PeriodoDashboard) {
     return this.http
       .get<PaquetesMasSolicitadosApiResponse>(`${this.baseUrl}/paquetes-mas-solicitados`, {
@@ -102,6 +138,26 @@ export class DashboardApiRepository extends DashboardRepository {
             cantidadReservas: item.cantidadReservas
           }))
         }))
+      );
+  }
+
+  // Consulta las reservas pendientes de revisión administrativa sin depender del filtro de periodo.
+  override pendientes() {
+    return this.http
+      .get<PendientesRevisionApiResponse>(`${this.baseUrl}/reservas-pendientes-revision`)
+      .pipe(
+        // Normaliza la lista, el total general y los importes numéricos.
+        map((respuesta): PendientesDashboard => {
+          const reservas: ReservaPendienteDashboard[] = (respuesta.reservas ?? []).map(item => ({
+            ...item,
+            importe: Number(item.importe ?? 0)
+          }));
+          return {
+            total: Number(respuesta.total ?? reservas.length),
+            reservas,
+            consultadoEn: respuesta.consultadoEn
+          };
+        })
       );
   }
 

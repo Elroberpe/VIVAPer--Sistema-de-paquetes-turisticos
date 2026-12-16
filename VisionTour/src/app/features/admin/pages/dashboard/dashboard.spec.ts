@@ -9,16 +9,20 @@ import {
   DASHBOARD_AHORA,
   IngresosAnualesDashboard,
   MontoDashboard,
+  PendientesDashboard,
   PeriodoDashboard,
-  RankingDashboard
+  RankingDashboard,
+  ReservasAnualesDashboard
 } from '../../models/dashboard';
 
 describe('DashboardAdmin', () => {
   let ingresosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['ingresos']>>>;
   let egresosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['egresos']>>>;
   let ingresosPorMesMock: ReturnType<typeof vi.fn<(anio: number) => ReturnType<DashboardRepository['ingresosPorMes']>>>;
+  let reservasPorMesMock: ReturnType<typeof vi.fn<(anio: number) => ReturnType<DashboardRepository['reservasPorMes']>>>;
   let paquetesMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['paquetes']>>>;
   let destinosMock: ReturnType<typeof vi.fn<(periodo: PeriodoDashboard) => ReturnType<DashboardRepository['destinos']>>>;
+  let pendientesMock: ReturnType<typeof vi.fn<() => ReturnType<DashboardRepository['pendientes']>>>;
 
   const montoIngresos: MontoDashboard = {
     anio: 2026,
@@ -56,6 +60,25 @@ describe('DashboardAdmin', () => {
     ]
   };
 
+  const serieReservas: ReservasAnualesDashboard = {
+    anio: 2026,
+    consultadoEn: '2026-12-14T10:00:00-05:00',
+    meses: [
+      { mes: 1, cantidadReservas: 12 },
+      { mes: 2, cantidadReservas: 15 },
+      { mes: 3, cantidadReservas: 0 },
+      { mes: 4, cantidadReservas: 19 },
+      { mes: 5, cantidadReservas: 17 },
+      { mes: 6, cantidadReservas: 21 },
+      { mes: 7, cantidadReservas: 24 },
+      { mes: 8, cantidadReservas: 20 },
+      { mes: 9, cantidadReservas: 14 },
+      { mes: 10, cantidadReservas: 16 },
+      { mes: 11, cantidadReservas: 18 },
+      { mes: 12, cantidadReservas: null }
+    ]
+  };
+
   const rankingPaquetes: RankingDashboard = {
     anio: 2026,
     mes: 12,
@@ -70,12 +93,45 @@ describe('DashboardAdmin', () => {
     resultados: [{ id: 3, nombre: 'Cusco', cantidadReservas: 29 }]
   };
 
+  const listadoPendientes: PendientesDashboard = {
+    total: 2,
+    consultadoEn: '2026-12-14T10:00:00-05:00',
+    reservas: [
+      {
+        id: 104,
+        cliente: 'Ana Torres',
+        paquete: 'Machu Picchu Clásico',
+        fechaReserva: '2026-12-10T14:30:00-05:00',
+        fechaSalida: '2027-01-15',
+        cantidadPersonas: 2,
+        importe: 1600,
+        estadoReserva: 'PENDIENTE',
+        estadoPago: 'EN_REVISION',
+        tipoRevision: 'COMPROBANTE'
+      },
+      {
+        id: 108,
+        cliente: 'Luis Paredes',
+        paquete: 'Valle Sagrado Full Day',
+        fechaReserva: '2026-12-11T09:15:00-05:00',
+        fechaSalida: '2027-02-04',
+        cantidadPersonas: 3,
+        importe: 950,
+        estadoReserva: 'OBSERVADA',
+        estadoPago: 'RECHAZADO',
+        tipoRevision: 'RESOLUCION_MANUAL'
+      }
+    ]
+  };
+
   beforeEach(() => {
     ingresosMock = vi.fn(() => of(montoIngresos));
     egresosMock = vi.fn(() => of(montoEgresos));
     ingresosPorMesMock = vi.fn(() => of(serieIngresos));
+    reservasPorMesMock = vi.fn(() => of(serieReservas));
     paquetesMock = vi.fn(() => of(rankingPaquetes));
     destinosMock = vi.fn(() => of(rankingDestinos));
+    pendientesMock = vi.fn(() => of(listadoPendientes));
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -88,15 +144,17 @@ describe('DashboardAdmin', () => {
             ingresos: (periodo: PeriodoDashboard) => ingresosMock(periodo),
             egresos: (periodo: PeriodoDashboard) => egresosMock(periodo),
             ingresosPorMes: (anio: number) => ingresosPorMesMock(anio),
+            reservasPorMes: (anio: number) => reservasPorMesMock(anio),
             paquetes: (periodo: PeriodoDashboard) => paquetesMock(periodo),
-            destinos: (periodo: PeriodoDashboard) => destinosMock(periodo)
+            destinos: (periodo: PeriodoDashboard) => destinosMock(periodo),
+            pendientes: () => pendientesMock()
           }
         }
       ]
     });
   });
 
-  it('muestra ingresos, egresos, gráfico anual y rankings reales, y marca como no disponibles los 2 bloques pendientes', async () => {
+  it('muestra todos los indicadores del dashboard conectados al backend sin bloques pendientes', async () => {
     const harness = await RouterTestingHarness.create('/admin/dashboard');
     const elemento = harness.routeNativeElement!;
     const texto = elemento.textContent ?? '';
@@ -104,36 +162,111 @@ describe('DashboardAdmin', () => {
     expect(ingresosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
     expect(egresosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
     expect(ingresosPorMesMock).toHaveBeenCalledWith(2026);
+    expect(reservasPorMesMock).toHaveBeenCalledWith(2026);
     expect(paquetesMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
     expect(destinosMock).toHaveBeenCalledWith({ anio: 2026, mes: 12 });
+    expect(pendientesMock).toHaveBeenCalledTimes(1);
+
     expect(texto).toContain('3,200.00');
     expect(texto).toContain('560.00');
     expect(texto).toContain('Machu Picchu Clásico');
     expect(texto).toContain('Cusco');
     expect(texto).not.toContain('Datos de prueba');
-    // Verifica gráfico SVG y tabla accesible de ingresos por mes.
-    expect(elemento.querySelector('vp-dashboard-grafico svg')).not.toBeNull();
-    expect(elemento.querySelector('vp-dashboard-grafico table caption')?.textContent).toContain('Ingresos por mes de 2026');
+    expect(texto).not.toContain('No disponible por ahora.');
+
+    // Verifica ambos gráficos anuales SVG y sus tablas accesibles.
+    expect(elemento.querySelectorAll('vp-dashboard-grafico svg').length).toBe(2);
+    expect(elemento.querySelector('#grafico-ingresos table caption')?.textContent).toContain('Ingresos por mes de 2026');
+    expect(elemento.querySelector('#grafico-reservas table caption')?.textContent).toContain('Reservas por mes de 2026');
     expect(texto).toContain('2,150.50');
     expect(texto).toContain('Sin datos');
-    // Quedan exactamente 2 bloques sin backend (Reservas por mes y Reservas pendientes de revisión).
-    expect(texto.match(/No disponible por ahora\./g)?.length).toBe(2);
+
+    // Verifica listado de reservas pendientes, enlace al detalle y fechaSalida sin desfase de día.
+    const panelPendientes = elemento.querySelector('section[aria-labelledby="pendientes-titulo"]');
+    const textoPendientes = panelPendientes?.textContent ?? '';
+    expect(panelPendientes?.querySelector('h2 span')?.textContent?.trim()).toBe('2');
+    expect(textoPendientes).toContain('#104');
+    expect(textoPendientes).toContain('Ana Torres');
+    expect(textoPendientes).toContain('15/01/2027');
+    expect(textoPendientes).toContain('1,600.00');
+    expect(textoPendientes).toContain('Comprobante');
+    expect(textoPendientes).toContain('Revisión manual');
+    expect(panelPendientes?.querySelector('a[href="/admin/reservas/104"]')).not.toBeNull();
   });
 
-  it('mantiene el filtro anual de ingresos independiente del filtro mensual del dashboard', async () => {
+  it('mantiene independientes los filtros de anioIngresos y anioReservas y no recarga pendientes al cambiar filtros', async () => {
     const harness = await RouterTestingHarness.create('/admin/dashboard');
     expect(ingresosPorMesMock).toHaveBeenCalledTimes(1);
-    expect(ingresosPorMesMock).toHaveBeenLastCalledWith(2026);
+    expect(reservasPorMesMock).toHaveBeenCalledTimes(1);
+    expect(pendientesMock).toHaveBeenCalledTimes(1);
 
-    // Cambiar mes/año del filtro mensual no debe volver a consultar ingresosPorMes.
+    // Cambiar mes/año del filtro mensual no debe volver a consultar los gráficos anuales ni pendientes.
     await harness.navigateByUrl('/admin/dashboard?anio=2025&mes=10');
     expect(ingresosMock).toHaveBeenLastCalledWith({ anio: 2025, mes: 10 });
     expect(ingresosPorMesMock).toHaveBeenCalledTimes(1);
+    expect(reservasPorMesMock).toHaveBeenCalledTimes(1);
+    expect(pendientesMock).toHaveBeenCalledTimes(1);
 
-    // Cambiar anioIngresos sí debe consultar ingresosPorMes con el año seleccionado.
+    // Cambiar anioIngresos solo vuelve a consultar ingresosPorMes.
     await harness.navigateByUrl('/admin/dashboard?anio=2025&mes=10&anioIngresos=2024');
     expect(ingresosPorMesMock).toHaveBeenCalledTimes(2);
     expect(ingresosPorMesMock).toHaveBeenLastCalledWith(2024);
+    expect(reservasPorMesMock).toHaveBeenCalledTimes(1);
+    expect(pendientesMock).toHaveBeenCalledTimes(1);
+
+    // Cambiar anioReservas solo vuelve a consultar reservasPorMes.
+    await harness.navigateByUrl('/admin/dashboard?anio=2025&mes=10&anioIngresos=2024&anioReservas=2023');
+    expect(reservasPorMesMock).toHaveBeenCalledTimes(2);
+    expect(reservasPorMesMock).toHaveBeenLastCalledWith(2023);
+    expect(ingresosPorMesMock).toHaveBeenCalledTimes(2);
+    expect(pendientesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('mantiene visibles los demás indicadores cuando reservas por mes falla y permite reintentar', async () => {
+    reservasPorMesMock.mockReturnValueOnce(throwError(() => new Error('fallo de red')));
+
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const elemento = harness.routeNativeElement!;
+    const panelReservasMes = elemento.querySelector('article[aria-labelledby="reservas-mes-titulo"]');
+
+    expect(panelReservasMes?.textContent).toContain('No pudimos cargar este indicador. Vuelve a intentarlo.');
+    expect(elemento.textContent).toContain('3,200.00');
+    expect(elemento.textContent).toContain('Ana Torres');
+
+    const botonReintentar = panelReservasMes?.querySelector<HTMLButtonElement>('button');
+    botonReintentar?.click();
+    harness.detectChanges();
+
+    expect(reservasPorMesMock).toHaveBeenCalledTimes(2);
+    expect(panelReservasMes?.querySelector('vp-dashboard-grafico svg')).not.toBeNull();
+  });
+
+  it('mantiene visibles los demás indicadores cuando pendientes falla y permite reintentar', async () => {
+    pendientesMock.mockReturnValueOnce(throwError(() => new Error('fallo de red')));
+
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const elemento = harness.routeNativeElement!;
+    const panelPendientes = elemento.querySelector('section[aria-labelledby="pendientes-titulo"]');
+
+    expect(panelPendientes?.textContent).toContain('No pudimos cargar este indicador. Vuelve a intentarlo.');
+    expect(elemento.textContent).toContain('3,200.00');
+    expect(elemento.textContent).toContain('Cusco');
+
+    const botonReintentar = panelPendientes?.querySelector<HTMLButtonElement>('button');
+    botonReintentar?.click();
+    harness.detectChanges();
+
+    expect(pendientesMock).toHaveBeenCalledTimes(2);
+    expect(panelPendientes?.textContent).toContain('Ana Torres');
+  });
+
+  it('muestra estado vacío cuando no hay reservas pendientes de revisión', async () => {
+    pendientesMock.mockReturnValueOnce(of({ total: 0, reservas: [], consultadoEn: '2026-12-14T10:00:00-05:00' }));
+
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const panelPendientes = harness.routeNativeElement!.querySelector('section[aria-labelledby="pendientes-titulo"]');
+
+    expect(panelPendientes?.textContent).toContain('No hay reservas pendientes de revisión.');
   });
 
   it('mantiene visibles los demás indicadores cuando ingresos por mes falla y permite reintentar', async () => {
@@ -208,8 +341,9 @@ describe('DashboardAdmin', () => {
     diciembre$.next(rankingPaquetes);
     harness.detectChanges();
 
-    const texto = harness.routeNativeElement?.textContent ?? '';
-    expect(texto).toContain('Tour Noviembre');
-    expect(texto).not.toContain('Machu Picchu Clásico');
+    const textoRanking =
+      harness.routeNativeElement?.querySelector('article[aria-labelledby="paquetes-ranking-titulo"]')?.textContent ?? '';
+    expect(textoRanking).toContain('Tour Noviembre');
+    expect(textoRanking).not.toContain('Machu Picchu Clásico');
   });
 });

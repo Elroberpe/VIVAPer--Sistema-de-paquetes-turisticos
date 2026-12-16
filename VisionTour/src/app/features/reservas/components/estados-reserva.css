@@ -1,0 +1,7 @@
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+.badge-success { background: var(--color-positive-surface); color: var(--color-positive-text); }
+.badge-pending { background: #edf3fa; color: #365678; }
+.badge-warning { background: #fff6e7; color: #9f5b12; }
+.badge-danger { background: var(--color-error-surface); color: var(--color-on-error-surface); }
+.badge-neutral { background: var(--color-subtle); color: var(--color-text-muted); }
+.manual-indicator { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: #fff1e8; color: #a6411c; font-size: 10px; font-weight: 700; }
