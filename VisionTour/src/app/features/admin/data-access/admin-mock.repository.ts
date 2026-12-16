@@ -44,7 +44,7 @@ export class AdminMockRepository extends AdminRepository {
   }
   override guardar(seccion: SeccionAdmin, registro: RegistroAdmin) {
     return defer(() => {
-      if (seccion === 'reservas') throw new Error('Las reservas se gestionan mediante su API dedicada.');
+      if (seccion === 'reservas' || seccion === 'reportes') throw new Error('Esta sección se gestiona mediante su API dedicada.');
       const sesion = this.auth.sesion();
       if (!sesion || sesion.expiraEn <= Date.now() || !this.auth.esAdministrador()) throw new Error('Tu sesión no permite realizar esta acción. Vuelve a ingresar con un administrador.');
       const r = { ...registro, nombre: registro.nombre.trim(), descripcion: registro.descripcion.trim() };

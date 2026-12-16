@@ -17,7 +17,8 @@ export const ADMIN_ROUTES: Routes = [
   { path: 'proveedores', title: 'Proveedores · Administración VivaPeru', data: { seccion: 'proveedores' }, canActivate: [administradorGuard], canDeactivate: [cambiosProveedoresGuard], loadComponent: () => import('./pages/proveedores/proveedores').then(m => m.ProveedoresAdmin) },
   { path: 'reservas', title: 'Reservas · Administración VivaPeru', data: { seccion: 'reservas' }, canActivate: [administradorGuard], loadComponent: () => import('./pages/reservas/reservas').then(m => m.ReservasAdmin) },
   { path: 'reservas/:id', title: 'Detalle de reserva · Administración VivaPeru', data: { seccion: 'reservas' }, canActivate: [administradorGuard], loadComponent: () => import('./pages/reservas/detalle-reserva-admin').then(m => m.DetalleReservaAdmin) },
-  ...SECCIONES_ADMIN.filter(seccion => !['usuarios', 'paquetes', 'servicios', 'destinos', 'proveedores', 'reservas'].includes(seccion.id)).map(seccion => ({
+  { path: 'reportes', title: 'Reportes · Administración VivaPeru', data: { seccion: 'reportes' }, canActivate: [administradorGuard], loadComponent: () => import('./pages/reportes/reportes').then(m => m.ReportesAdmin) },
+  ...SECCIONES_ADMIN.filter(seccion => !['usuarios', 'paquetes', 'servicios', 'destinos', 'proveedores', 'reservas', 'reportes'].includes(seccion.id)).map(seccion => ({
     path: seccion.id, title: `${seccion.titulo} · Administración VivaPeru`,
     data: { seccion: seccion.id },
     canDeactivate: [cambiosPendientesGuard],

@@ -23,6 +23,8 @@ import { DestinosRepository } from './features/destinos/data-access/destinos.rep
 import { DestinosApiRepository } from './features/destinos/data-access/destinos-api.repository';
 import { DashboardRepository } from './features/admin/data-access/dashboard.repository';
 import { DashboardApiRepository } from './features/admin/data-access/dashboard-api.repository';
+import { ReportesRepository } from './features/admin/data-access/reportes.repository';
+import { ReportesApiRepository } from './features/admin/data-access/reportes-api.repository';
 
 registerLocaleData(localeEsPe);
 export const appConfig: ApplicationConfig = {
@@ -38,6 +40,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ProveedoresRepository, useClass: ProveedoresApiRepository },
     { provide: DestinosRepository, useClass: DestinosApiRepository },
     { provide: DashboardRepository, useClass: DashboardApiRepository },
+    { provide: ReportesRepository, useClass: ReportesApiRepository },
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }))
   ]
 };

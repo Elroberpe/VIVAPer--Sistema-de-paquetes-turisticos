@@ -5,8 +5,8 @@ import { SesionAdmin } from '../../features/auth/models/sesion';
 
 export function destinoAdminSeguro(url: string | null, esAdmin = true): string {
   const inicio = esAdmin ? '/admin/usuarios' : '/admin/paquetes';
-  if (!url || !/^\/admin\/(dashboard|usuarios|paquetes|destinos|servicios|proveedores|reservas)\/?$/.test(url.split(/[?#]/)[0]) || /[\\\u0000-\u001f]/.test(url)) return inicio;
-  if (!esAdmin && /^\/admin\/(dashboard|usuarios|servicios|destinos)(?:[/?#]|$)/.test(url)) return inicio;
+  if (!url || !/^\/admin\/(dashboard|usuarios|paquetes|destinos|servicios|proveedores|reservas|reportes)\/?$/.test(url.split(/[?#]/)[0]) || /[\\\u0000-\u001f]/.test(url)) return inicio;
+  if (!esAdmin && /^\/admin\/(dashboard|usuarios|servicios|destinos|reportes)(?:[/?#]|$)/.test(url)) return inicio;
   return url;
 }
 

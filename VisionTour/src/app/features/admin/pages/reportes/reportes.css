@@ -1,0 +1,13 @@
+/* Estilos mínimos específicos de Reportes; toda la base se reutiliza de ../gestion.css */
+.stats-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.period-select { min-height: 42px; height: 42px; font-size: 12px; width: 145px; }
+.year-select { min-height: 42px; height: 42px; font-size: 12px; width: 105px; }
+.report-error-banner { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 20px; border-radius: 10px; color: var(--color-on-error-surface); background: var(--color-error-surface); font-size: 12px; }
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+.badge-success { background: var(--color-positive-surface); color: var(--color-positive-text); }
+.badge-pending { background: #edf3fa; color: #365678; }
+.badge-warning { background: #fff6e7; color: #9f5b12; }
+.badge-danger { background: var(--color-error-surface); color: var(--color-on-error-surface); }
+.badge-neutral { background: var(--color-subtle); color: var(--color-text-muted); }
+@media (width < 1100px) { .stats-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (width < 640px) { .stats-grid-4 { grid-template-columns: 1fr; } }

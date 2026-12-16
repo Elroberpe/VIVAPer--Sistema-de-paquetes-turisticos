@@ -46,7 +46,8 @@ export const SECCIONES_ADMIN: ConfigSeccion[] = [
     { clave: 'tipo', etiqueta: 'Tipo de proveedor', tipo: 'select', requerido: true, opciones: opciones('Operador turístico', 'Transporte', 'Alojamiento') }, estado,
     { clave: 'descripcion', etiqueta: 'Descripción', tipo: 'textarea', ancho: true }
   ] },
-  { id: 'reservas', titulo: 'Reservas', singular: 'reserva', nuevo: 'Nueva reserva', icono: 'bi-calendar-check', grupo: 'RESERVAS Y PAGOS', descripcion: 'Supervisa las reservas, verifica comprobantes de pago y resuelve los casos pendientes.', estados: ['PENDIENTE', 'OBSERVADA', 'CONFIRMADA', 'VENCIDA', 'CANCELADA'], campos: [] }
+  { id: 'reservas', titulo: 'Reservas', singular: 'reserva', nuevo: 'Nueva reserva', icono: 'bi-calendar-check', grupo: 'RESERVAS Y PAGOS', descripcion: 'Supervisa las reservas, verifica comprobantes de pago y resuelve los casos pendientes.', estados: ['PENDIENTE', 'OBSERVADA', 'CONFIRMADA', 'VENCIDA', 'CANCELADA'], campos: [] },
+  { id: 'reportes', titulo: 'Reportes', singular: 'reporte', nuevo: 'Exportar reporte', icono: 'bi-file-earmark-bar-graph', grupo: 'SEGUIMIENTO Y CONTROL', descripcion: 'Consulta y exporta los reportes mensuales operativos y financieros en Excel o CSV.', estados: [], campos: [] }
 ];
 
 // Dashboard es una vista de consulta gerencial, separada de las secciones CRUD.
